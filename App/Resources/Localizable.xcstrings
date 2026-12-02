@@ -2851,6 +2851,16 @@
         }
       }
     },
+    "Marker Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم ماركر"
+          }
+        }
+      }
+    },
     "Medical": {
       "localizations": {
         "ar": {
@@ -4277,16 +4287,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "إعادة"
-          }
-        }
-      }
-    },
-    "Reed Pen": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قلم قصب"
           }
         }
       }

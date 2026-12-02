@@ -399,7 +399,7 @@ AR = {
     "Laser Pen": "قلم الليزر",
     "Gel Pen": "قلم جل",
     "Felt-tip Pen": "قلم لبّاد",
-    "Reed Pen": "قلم قصب",
+    "Marker Pen": "قلم ماركر",
     "Sketch Pencil": "رصاص للرسم",
     "Dashed Pen": "قلم متقطع",
     "Dotted Pen": "قلم منقّط",

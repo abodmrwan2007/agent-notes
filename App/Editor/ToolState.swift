@@ -100,7 +100,7 @@ enum PenStyle: String, CaseIterable, Identifiable, Codable {
     case fineliner
     case feltTip
     case brushPen
-    case reed
+    case markerPen
     case pencil
     case sketchPencil
     case crayon
@@ -120,11 +120,8 @@ enum PenStyle: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
 
-    /// The pens offered on this iPad (the reed pen needs iPadOS 18).
-    static var available: [PenStyle] {
-        if #available(iOS 18.0, *) { return allCases }
-        return allCases.filter { $0 != .reed }
-    }
+    /// The pens offered on this iPad.
+    static var available: [PenStyle] { allCases }
 
     static func styles(for kind: InkToolKind) -> [PenStyle] {
         kind == .highlighter ? available.filter(\.isHighlighter) : available.filter { !$0.isHighlighter }
@@ -143,7 +140,7 @@ enum PenStyle: String, CaseIterable, Identifiable, Codable {
         case .fineliner: return "Fineliner"
         case .feltTip: return "Felt-tip Pen"
         case .brushPen: return "Brush Pen"
-        case .reed: return "Reed Pen"
+        case .markerPen: return "Marker Pen"
         case .pencil: return "Pencil"
         case .sketchPencil: return "Sketch Pencil"
         case .crayon: return "Crayon"
@@ -167,10 +164,7 @@ enum PenStyle: String, CaseIterable, Identifiable, Codable {
         switch self {
         case .ballpoint, .gel, .glitter: return .pen
         case .fountainPen, .calligraphy, .brushPen: return .fountainPen
-        case .reed:
-            if #available(iOS 18.0, *) { return .reed }
-            return .fountainPen
-        case .fineliner, .feltTip, .dashed, .dotted, .rainbow, .neon, .doubleLine, .gradient, .tape, .softMarker:
+        case .fineliner, .feltTip, .markerPen, .dashed, .dotted, .rainbow, .neon, .doubleLine, .gradient, .tape, .softMarker:
             return .monoline
         case .pencil, .sketchPencil: return .pencil
         case .crayon: return .crayon
@@ -202,7 +196,7 @@ enum PenStyle: String, CaseIterable, Identifiable, Codable {
         case .fineliner: return 2
         case .feltTip: return 5
         case .brushPen: return 9
-        case .reed: return 8
+        case .markerPen: return 8
         case .pencil: return 3
         case .sketchPencil: return 9
         case .crayon: return 10

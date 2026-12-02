@@ -424,7 +424,7 @@ struct PenStrokeSample: View {
                 context.stroke(path, with: .color(color.opacity(0.25)), style: StrokeStyle(lineWidth: 8, lineCap: .round))
             case .tape:
                 context.stroke(path, with: .color(color.opacity(0.75)), style: StrokeStyle(lineWidth: 16, lineCap: .butt))
-            case .calligraphy, .reed, .brushPen:
+            case .calligraphy, .brushPen:
                 for offset in stride(from: -2.5, through: 2.5, by: 0.5) {
                     context.stroke(path.offsetBy(dx: offset * 0.6, dy: offset), with: .color(color), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                 }
@@ -758,7 +758,7 @@ extension PenStyle {
     var glyphWidth: CGFloat {
         switch self {
         case .marker, .straightMarker, .wideMarker, .softMarker, .tape: return 20
-        case .crayon, .calligraphy, .reed: return 18
+        case .crayon, .calligraphy, .markerPen: return 18
         case .fineliner, .pencil, .sketchPencil: return 13
         default: return 15
         }
@@ -784,7 +784,7 @@ struct PenShapeView: View {
             case .crayon, .tape:
                 context.fill(bodyPath, with: .color(ink))
                 context.fill(Path(CGRect(x: 0.5, y: tipHeight + 6, width: w - 1, height: h * 0.4)), with: .color(.white.opacity(0.5)))
-            case .fountainPen, .calligraphy, .reed:
+            case .fountainPen, .calligraphy:
                 context.fill(bodyPath, with: .color(ink))
                 context.fill(Path(CGRect(x: 0.5, y: tipHeight + 3, width: w - 1, height: 3)),
                              with: .color(Color(red: 0.92, green: 0.75, blue: 0.30)))
@@ -842,7 +842,7 @@ struct PenShapeView: View {
                 tip.addLine(to: CGPoint(x: w - 1, y: tipHeight))
                 tip.closeSubpath()
                 context.fill(tip, with: .color(ink))
-            case .fountainPen, .reed:
+            case .fountainPen:
                 tip.move(to: CGPoint(x: 1.5, y: tipHeight))
                 tip.addQuadCurve(to: CGPoint(x: w / 2, y: 0.5), control: CGPoint(x: w * 0.05, y: tipHeight * 0.3))
                 tip.addQuadCurve(to: CGPoint(x: w - 1.5, y: tipHeight), control: CGPoint(x: w * 0.95, y: tipHeight * 0.3))
