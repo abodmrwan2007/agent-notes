@@ -2,14 +2,14 @@ import PencilKit
 import SwiftUI
 import UIKit
 
-/// Drawing guides laid over the page. The straight ruler is PencilKit's own; the circle,
-/// protractor and set square are this app's: move them with one finger, turn them with two,
-/// pinch to resize, and draw along an edge with the pen — the stroke snaps onto that edge.
+/// Drawing guides laid over the page: a straight ruler, a circle, a set square and a protractor.
+/// Move them with one finger, turn them with two (or with the dial in the ruler options), pinch
+/// to resize, and draw along an edge with the pen: the stroke snaps onto that edge.
 enum DrawingGuide: String, CaseIterable, Identifiable {
     case ruler
     case circle
-    case protractor
     case setSquare
+    case protractor
 
     var id: String { rawValue }
 
@@ -25,7 +25,7 @@ enum DrawingGuide: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .ruler: return "ruler"
-        case .circle: return "circle.dashed"
+        case .circle: return "circle"
         case .protractor: return "angle"
         case .setSquare: return "triangle"
         }
@@ -39,16 +39,29 @@ enum DrawingGuide: String, CaseIterable, Identifiable {
         case .setSquare: return Vivid.purple
         }
     }
-
-    var uiTint: UIColor { UIColor(tint) }
 }
 
-/// A see-through template (circle, protractor or set square) floating over the pages.
-/// It lives in screen space above the scrolling pages, so dragging it never scrolls the page.
+/// Look of the guide, chosen in the ruler options.
+struct GuideStyle: Equatable {
+    /// Rotation in degrees.
+    var angle: Double = 0
+    /// Colour as a hue (0…1).
+    var hue: Double = 0.56
+    /// Frosted glass (blurs what is under it) or clear.
+    var frosted = true
+
+    var tint: UIColor { UIColor(hue: CGFloat(hue), saturation: 0.55, brightness: 0.88, alpha: 1) }
+}
+
+/// A see-through template floating over the pages, in screen space, so dragging it never
+/// scrolls the page.
 final class GuideView: UIView, UIGestureRecognizerDelegate {
     let kind: DrawingGuide
-    /// Rotation in radians (applied as the view's transform).
+    private(set) var style = GuideStyle()
     private var angle: CGFloat = 0
+    private let blur = UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterialLight))
+    private let blurMask = CAShapeLayer()
+    private let face = GuideFaceView()
     /// Distance (in screen points) within which a stroke is pulled onto an edge.
     private static let snapDistance: CGFloat = 24
 
@@ -56,17 +69,27 @@ final class GuideView: UIView, UIGestureRecognizerDelegate {
         self.kind = kind
         let size: CGSize
         switch kind {
+        case .ruler: size = CGSize(width: 620, height: 74)
         case .circle: size = CGSize(width: 240, height: 240)
-        case .protractor: size = CGSize(width: 340, height: 180)
-        default: size = CGSize(width: 300, height: 300)
+        case .protractor: size = CGSize(width: 360, height: 190)
+        case .setSquare: size = CGSize(width: 320, height: 320)
         }
         super.init(frame: CGRect(origin: .zero, size: size))
         isOpaque = false
         backgroundColor = .clear
-        contentMode = .redraw
         accessibilityIdentifier = "guide.\(kind.rawValue)"
         isAccessibilityElement = true
         accessibilityLabel = String(localized: "Drawing guide")
+
+        blur.isUserInteractionEnabled = false
+        blur.layer.mask = blurMask
+        addSubview(blur)
+        face.guide = self
+        face.isOpaque = false
+        face.backgroundColor = .clear
+        face.contentMode = .redraw
+        face.isUserInteractionEnabled = false
+        addSubview(face)
 
         let pan = UIPanGestureRecognizer(target: self, action: #selector(handlePan))
         let rotate = UIRotationGestureRecognizer(target: self, action: #selector(handleRotate))
@@ -83,13 +106,38 @@ final class GuideView: UIView, UIGestureRecognizerDelegate {
         fatalError("init(coder:) is not supported")
     }
 
+    /// The angle last set from the ruler options (turning with two fingers does not change it).
+    private var appliedOptionAngle: Double = 0
+
+    func apply(_ style: GuideStyle) {
+        let angleChanged = style.angle != appliedOptionAngle
+        appliedOptionAngle = style.angle
+        self.style = style
+        if angleChanged {
+            angle = CGFloat(style.angle) * .pi / 180
+            transform = CGAffineTransform(rotationAngle: angle)
+        }
+        blur.isHidden = !style.frosted
+        face.setNeedsDisplay()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        blur.frame = bounds
+        face.frame = bounds
+        blurMask.path = shapePath.cgPath
+        face.setNeedsDisplay()
+    }
+
     // MARK: Shape
 
     /// The guide's outline in its own coordinates.
-    private var shapePath: UIBezierPath {
+    var shapePath: UIBezierPath {
         let rect = bounds
         switch kind {
-        case .circle, .ruler:
+        case .ruler:
+            return UIBezierPath(roundedRect: rect, cornerRadius: 6)
+        case .circle:
             return UIBezierPath(ovalIn: rect)
         case .protractor:
             let path = UIBezierPath()
@@ -131,12 +179,19 @@ final class GuideView: UIView, UIGestureRecognizerDelegate {
             candidates.min { hypot($0.x - point.x, $0.y - point.y) < hypot($1.x - point.x, $1.y - point.y) } ?? point
         }
         switch kind {
-        case .circle, .ruler:
+        case .ruler:
+            return nearest([
+                onSegment(CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY)),
+                onSegment(CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY))
+            ])
+        case .circle:
             return onCircle(center: CGPoint(x: rect.midX, y: rect.midY), radius: rect.width / 2)
         case .protractor:
             let center = CGPoint(x: rect.midX, y: rect.maxY)
             var arc = onCircle(center: center, radius: rect.width / 2)
-            if arc.y > center.y { arc = point.x < center.x ? CGPoint(x: rect.minX, y: rect.maxY) : CGPoint(x: rect.maxX, y: rect.maxY) }
+            if arc.y > center.y {
+                arc = point.x < center.x ? CGPoint(x: rect.minX, y: rect.maxY) : CGPoint(x: rect.maxX, y: rect.maxY)
+            }
             return nearest([arc, onSegment(CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY))])
         case .setSquare:
             let a = CGPoint(x: rect.minX, y: rect.minY)
@@ -167,97 +222,6 @@ final class GuideView: UIView, UIGestureRecognizerDelegate {
             transform: .identity, mask: stroke.mask)
     }
 
-    // MARK: Drawing
-
-    override func draw(_ rect: CGRect) {
-        let tint = kind.uiTint
-        let path = shapePath
-        UIColor.white.withAlphaComponent(0.55).setFill()
-        path.fill()
-        tint.withAlphaComponent(0.16).setFill()
-        path.fill()
-        tint.setStroke()
-        path.lineWidth = 2
-        path.stroke()
-
-        let ticks = UIBezierPath()
-        ticks.lineWidth = 1
-        let labelAttributes: [NSAttributedString.Key: Any] = [
-            .font: UIFont.systemFont(ofSize: 10, weight: .semibold),
-            .foregroundColor: tint
-        ]
-        let b = bounds
-        switch kind {
-        case .circle, .ruler:
-            let center = CGPoint(x: b.midX, y: b.midY)
-            let radius = b.width / 2
-            for step in 0..<72 {
-                let a = CGFloat(step) * .pi / 36
-                let length: CGFloat = step % 6 == 0 ? 14 : 7
-                ticks.move(to: CGPoint(x: center.x + cos(a) * radius, y: center.y + sin(a) * radius))
-                ticks.addLine(to: CGPoint(x: center.x + cos(a) * (radius - length), y: center.y + sin(a) * (radius - length)))
-            }
-            ticks.move(to: CGPoint(x: center.x - 8, y: center.y))
-            ticks.addLine(to: CGPoint(x: center.x + 8, y: center.y))
-            ticks.move(to: CGPoint(x: center.x, y: center.y - 8))
-            ticks.addLine(to: CGPoint(x: center.x, y: center.y + 8))
-            tint.setStroke()
-            ticks.stroke()
-            let centimetres = radius / 72 * 2.54
-            let label = String(format: "r = %.1f cm", centimetres) as NSString
-            label.draw(at: CGPoint(x: center.x + 6, y: center.y + 6), withAttributes: labelAttributes)
-        case .protractor:
-            let center = CGPoint(x: b.midX, y: b.maxY)
-            let radius = b.width / 2
-            for degree in stride(from: 0, through: 180, by: 5) {
-                let a = CGFloat(degree) * .pi / 180
-                let length: CGFloat = degree % 30 == 0 ? 18 : (degree % 10 == 0 ? 11 : 6)
-                let outer = CGPoint(x: center.x - cos(a) * radius, y: center.y - sin(a) * radius)
-                let inner = CGPoint(x: center.x - cos(a) * (radius - length), y: center.y - sin(a) * (radius - length))
-                ticks.move(to: outer)
-                ticks.addLine(to: inner)
-                if degree % 30 == 0 {
-                    let text = "\(degree)°" as NSString
-                    let size = text.size(withAttributes: labelAttributes)
-                    let at = CGPoint(
-                        x: center.x - cos(a) * (radius - 30) - size.width / 2,
-                        y: center.y - sin(a) * (radius - 30) - size.height / 2)
-                    text.draw(at: at, withAttributes: labelAttributes)
-                }
-            }
-            ticks.move(to: CGPoint(x: center.x, y: center.y))
-            ticks.addLine(to: CGPoint(x: center.x, y: center.y - 14))
-            tint.setStroke()
-            ticks.stroke()
-        case .setSquare:
-            // Centimetre marks along the two straight sides (72 points per inch).
-            let step: CGFloat = 72 / 2.54
-            var y = b.maxY - step
-            var mark = 1
-            while y > b.minY + 4 {
-                ticks.move(to: CGPoint(x: b.minX, y: y))
-                ticks.addLine(to: CGPoint(x: b.minX + (mark % 5 == 0 ? 16 : 9), y: y))
-                y -= step
-                mark += 1
-            }
-            var x = b.minX + step
-            mark = 1
-            while x < b.maxX - 4 {
-                ticks.move(to: CGPoint(x: x, y: b.maxY))
-                ticks.addLine(to: CGPoint(x: x, y: b.maxY - (mark % 5 == 0 ? 16 : 9)))
-                if mark % 5 == 0 {
-                    ("\(mark)" as NSString).draw(at: CGPoint(x: x - 4, y: b.maxY - 30), withAttributes: labelAttributes)
-                }
-                x += step
-                mark += 1
-            }
-            tint.setStroke()
-            ticks.stroke()
-            ("45°" as NSString).draw(at: CGPoint(x: b.minX + 8, y: b.minY + 34), withAttributes: labelAttributes)
-            ("90°" as NSString).draw(at: CGPoint(x: b.minX + 8, y: b.maxY - 34), withAttributes: labelAttributes)
-        }
-    }
-
     // MARK: Gestures (fingers only; the pen draws)
 
     @objc private func handlePan(_ recognizer: UIPanGestureRecognizer) {
@@ -276,10 +240,10 @@ final class GuideView: UIView, UIGestureRecognizerDelegate {
     @objc private func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
         let scale = recognizer.scale
         recognizer.scale = 1
-        let width = min(max(bounds.width * scale, 80), 900)
-        let height = bounds.height * width / max(bounds.width, 1)
+        let width = min(max(bounds.width * scale, 80), 1000)
+        let height = kind == .ruler ? bounds.height : bounds.height * width / max(bounds.width, 1)
         bounds = CGRect(x: 0, y: 0, width: width, height: height)
-        setNeedsDisplay()
+        setNeedsLayout()
     }
 
     func gestureRecognizer(
@@ -287,5 +251,125 @@ final class GuideView: UIView, UIGestureRecognizerDelegate {
         shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
     ) -> Bool {
         otherGestureRecognizer.view === self
+    }
+}
+
+/// The printed face of a guide: tint, edge and measurement marks.
+final class GuideFaceView: UIView {
+    weak var guide: GuideView?
+
+    override func draw(_ rect: CGRect) {
+        guard let guide else { return }
+        let style = guide.style
+        let tint = style.tint
+        let path = guide.shapePath
+        (style.frosted ? tint.withAlphaComponent(0.22) : tint.withAlphaComponent(0.16)).setFill()
+        path.fill()
+        if !style.frosted {
+            UIColor.white.withAlphaComponent(0.18).setFill()
+            path.fill()
+        }
+        tint.withAlphaComponent(0.9).setStroke()
+        path.lineWidth = 1.5
+        path.stroke()
+
+        let ink = tint.darker
+        let ticks = UIBezierPath()
+        ticks.lineWidth = 1
+        let labelAttributes: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: 10, weight: .medium),
+            .foregroundColor: ink
+        ]
+        let b = bounds
+        let centimetre: CGFloat = 72 / 2.54
+        let millimetre = centimetre / 10
+        switch guide.kind {
+        case .ruler:
+            var x = b.minX + 10
+            var mark = 0
+            while x < b.maxX - 6 {
+                let length: CGFloat = mark % 10 == 0 ? 18 : (mark % 5 == 0 ? 12 : 7)
+                ticks.move(to: CGPoint(x: x, y: b.minY))
+                ticks.addLine(to: CGPoint(x: x, y: b.minY + length))
+                ticks.move(to: CGPoint(x: x, y: b.maxY))
+                ticks.addLine(to: CGPoint(x: x, y: b.maxY - length))
+                if mark % 10 == 0, mark > 0 {
+                    let text = "\(mark / 10) cm" as NSString
+                    let size = text.size(withAttributes: labelAttributes)
+                    text.draw(at: CGPoint(x: x - size.width / 2, y: b.midY - size.height / 2), withAttributes: labelAttributes)
+                }
+                x += millimetre
+                mark += 1
+            }
+        case .circle:
+            let center = CGPoint(x: b.midX, y: b.midY)
+            let radius = b.width / 2
+            for step in 0..<72 {
+                let a = CGFloat(step) * .pi / 36
+                let length: CGFloat = step % 6 == 0 ? 14 : 7
+                ticks.move(to: CGPoint(x: center.x + cos(a) * radius, y: center.y + sin(a) * radius))
+                ticks.addLine(to: CGPoint(x: center.x + cos(a) * (radius - length), y: center.y + sin(a) * (radius - length)))
+            }
+            ticks.move(to: CGPoint(x: center.x - 8, y: center.y))
+            ticks.addLine(to: CGPoint(x: center.x + 8, y: center.y))
+            ticks.move(to: CGPoint(x: center.x, y: center.y - 8))
+            ticks.addLine(to: CGPoint(x: center.x, y: center.y + 8))
+            let label = String(format: "r = %.1f cm", Double(radius / centimetre)) as NSString
+            label.draw(at: CGPoint(x: center.x + 6, y: center.y + 6), withAttributes: labelAttributes)
+        case .protractor:
+            let center = CGPoint(x: b.midX, y: b.maxY)
+            let radius = b.width / 2
+            for degree in stride(from: 0, through: 180, by: 1) {
+                let a = CGFloat(degree) * .pi / 180
+                let length: CGFloat = degree % 10 == 0 ? 16 : (degree % 5 == 0 ? 10 : 5)
+                ticks.move(to: CGPoint(x: center.x - cos(a) * radius, y: center.y - sin(a) * radius))
+                ticks.addLine(to: CGPoint(x: center.x - cos(a) * (radius - length), y: center.y - sin(a) * (radius - length)))
+                if degree % 30 == 0 {
+                    let text = "\(degree)°" as NSString
+                    let size = text.size(withAttributes: labelAttributes)
+                    text.draw(
+                        at: CGPoint(x: center.x - cos(a) * (radius - 30) - size.width / 2,
+                                    y: center.y - sin(a) * (radius - 30) - size.height / 2),
+                        withAttributes: labelAttributes)
+                }
+            }
+            ticks.move(to: center)
+            ticks.addLine(to: CGPoint(x: center.x, y: center.y - 14))
+        case .setSquare:
+            var mark = 1
+            var y = b.maxY - millimetre
+            while y > b.minY + 6 {
+                let length: CGFloat = mark % 10 == 0 ? 16 : (mark % 5 == 0 ? 10 : 5)
+                ticks.move(to: CGPoint(x: b.minX, y: y))
+                ticks.addLine(to: CGPoint(x: b.minX + length, y: y))
+                if mark % 10 == 0 {
+                    ("\(mark / 10) cm" as NSString).draw(at: CGPoint(x: b.minX + 19, y: y - 6), withAttributes: labelAttributes)
+                }
+                y -= millimetre
+                mark += 1
+            }
+            mark = 1
+            var x = b.minX + millimetre
+            while x < b.maxX - 6 {
+                let length: CGFloat = mark % 10 == 0 ? 16 : (mark % 5 == 0 ? 10 : 5)
+                ticks.move(to: CGPoint(x: x, y: b.maxY))
+                ticks.addLine(to: CGPoint(x: x, y: b.maxY - length))
+                if mark % 10 == 0 {
+                    ("\(mark / 10) cm" as NSString).draw(at: CGPoint(x: x - 10, y: b.maxY - 30), withAttributes: labelAttributes)
+                }
+                x += millimetre
+                mark += 1
+            }
+        }
+        ink.setStroke()
+        ticks.stroke()
+    }
+}
+
+private extension UIColor {
+    var darker: UIColor {
+        var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
+        getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
+        return UIColor(hue: hue, saturation: min(saturation + 0.2, 1), brightness: brightness * 0.55, alpha: 1)
     }
 }

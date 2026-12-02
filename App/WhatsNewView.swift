@@ -4,7 +4,7 @@ import SwiftUI
 /// that adds features (when `contentVersion` is raised) and from Settings at any time.
 struct WhatsNewView: View {
     /// Raise when this list gains entries the person should be told about.
-    static let contentVersion = 9
+    static let contentVersion = 10
     static let seenKey = "whatsNewSeen"
 
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +17,12 @@ struct WhatsNewView: View {
     }
 
     private let entries: [Entry] = [
+        Entry(symbol: "paintbrush.pointed.fill", title: "24 pens, rulers and a new editor",
+              detail: "Tap a pen twice for 24 pens and brushes (rainbow, neon, dashed, glitter, tape…), a big colour grid, thickness, opacity and favourites. On the left: rulers, calculator, recordings, bookmarks, contents, timer and search."),
+        Entry(symbol: "translate", title: "Translate beside your notes",
+              detail: "Pick Translate and drag across text: the translation appears right next to it, with listen, dictionary and web search. Writing sound and the stabilizer are in the pen's Advanced tab."),
+        Entry(symbol: "folder.fill", title: "A new library",
+              detail: "Colourful folders, notes with covers, your own photo as a cover, Flashcards at the top, and Dark Mode in the sidebar."),
         Entry(symbol: "pencil.tip.crop.circle", title: "Tools in one bar, more pens",
               detail: "All writing tools now sit in the top bar. Tap the chosen pen again for its types, colours and thickness: ballpoint, fineliner, fountain pen, calligraphy, pencil, crayon, marker, watercolor and brush pen."),
         Entry(symbol: "character.magnify", title: "Circle to Translate",

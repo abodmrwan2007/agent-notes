@@ -150,6 +150,24 @@ final class LibraryModel {
         update(document) { $0.coverStyle = cover?.rawValue }
     }
 
+    /// A picture from Photos as the cover (the picture itself is in `CoverPhotos`).
+    func setPhotoCover(for document: DocumentRow) {
+        update(document) { $0.coverStyle = CoverPhotos.marker }
+    }
+
+    /// The folders directly inside a folder (or at the top level for nil).
+    func childFolders(of id: String?) -> [FolderNode] {
+        guard let id else { return folderTree }
+        func find(_ nodes: [FolderNode]) -> FolderNode? {
+            for node in nodes {
+                if node.id == id { return node }
+                if let found = find(node.children ?? []) { return found }
+            }
+            return nil
+        }
+        return find(folderTree)?.children ?? []
+    }
+
     /// Locking and unlocking both ask for Face ID / Touch ID or the passcode first.
     func setProtected(_ protected: Bool, for document: DocumentRow) async {
         let reason = protected

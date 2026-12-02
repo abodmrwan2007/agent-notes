@@ -36,6 +36,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
 
     var allowsFingerDrawing = false {
         didSet {
+            touchObserver.fingerWrites = allowsFingerDrawing
             guard oldValue != allowsFingerDrawing else { return }
             applyDrawingPolicy()
         }
@@ -78,6 +79,8 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         hoverRing.isHidden = true
         view.layer.addSublayer(hoverRing)
         view.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(handleHover)))
+        view.addGestureRecognizer(touchObserver)
+        view.addSubview(pageProbe)
 
         let center = NotificationCenter.default
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange,
@@ -116,6 +119,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
 
     func apply(tool: PKTool) {
         currentTool = tool
+        touchObserver.isWritingTool = tool is PKInkingTool && model.tool.kind != .laser
         for pageView in pageViews {
             pageView.canvas?.tool = tool
         }
@@ -142,14 +146,9 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         guideView?.isHidden = mode != .ink
     }
 
-    /// Shows the chosen drawing guide: PencilKit's ruler, or one of this app's templates.
-    func setGuide(_ guide: DrawingGuide?) {
-        let ruler = guide == .ruler
-        if isRulerActive != ruler {
-            isRulerActive = ruler
-            applyRuler()
-        }
-        let template = ruler ? nil : guide
+    /// Shows the chosen drawing guide (ruler, circle, set square or protractor).
+    func setGuide(_ guide: DrawingGuide?, style: GuideStyle) {
+        let template = guide
         if guideView?.kind != template {
             guideView?.removeFromSuperview()
             guideView = nil
@@ -160,8 +159,42 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
                 self.guideView = guideView
             }
         }
+        guideView?.apply(style)
         guideView?.isHidden = interaction != .ink
     }
+
+    /// Highlights `query` on a PDF page (search in this notebook).
+    func highlight(_ query: String, onPage pageID: UUID) {
+        scrollToPage(id: pageID, animated: true)
+        updateVisiblePages()
+        pageViews.first { $0.pageID == pageID }?.textLayer?.highlight(query)
+    }
+
+    /// Where an area of a page is on screen, in this view's coordinates.
+    func screenRect(of area: CGRect, onPage pageID: UUID) -> CGRect? {
+        guard let pageView = pageViews.first(where: { $0.pageID == pageID }) else { return nil }
+        return pageView.convert(area, to: view)
+    }
+
+    /// An invisible marker over the current page, for UI tests that must touch page content.
+    private let pageProbe: UIView = {
+        let probe = UIView()
+        probe.isUserInteractionEnabled = false
+        probe.backgroundColor = .clear
+        probe.isAccessibilityElement = true
+        probe.accessibilityIdentifier = "editor.page"
+        probe.accessibilityLabel = "Page"
+        return probe
+    }()
+
+    private func updatePageProbe() {
+        let index = model.currentPageIndex
+        guard pageViews.indices.contains(index) else { return }
+        let pageView = pageViews[index]
+        pageProbe.frame = pageView.convert(pageView.bounds, to: view)
+    }
+
+    private let touchObserver = TouchSpeedObserver(target: nil, action: nil)
 
     /// The ruler is shown on the current page only (each page has its own canvas).
     private func applyRuler() {
@@ -372,6 +405,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
             }
         }
 
+        defer { updatePageProbe() }
         let centerY = visible.midY
         let index = pageViews.firstIndex { $0.frame.maxY + Self.pageSpacing / 2 > centerY } ?? pageViews.count - 1
         if model.currentPageIndex != index {
@@ -459,6 +493,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
     func scrollViewDidZoom(_ scrollView: UIScrollView) {
         guard scrollView === self.scrollView, !isRebuilding else { return }
         centerContent()
+        updatePageProbe()
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
@@ -526,6 +561,13 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
 
     // MARK: PKCanvasViewDelegate
 
+    /// Eraser option "switch back": after erasing, return to the pen used before.
+    func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+        if model.tool.kind == .eraser, UserDefaults.standard.bool(forKey: EditorPrefs.eraserSwitchesBack) {
+            model.switchToPreviousTool()
+        }
+    }
+
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard let pageView = canvasView.superview as? PageView, !pageView.isApplyingDrawing else { return }
         pageView.hasSessionEdits = true
@@ -547,12 +589,52 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
                 pageView.replaceDrawing(restored)
                 self.model.inkChanged(pageID: pageID, drawing: restored)
                 self.undoStateChanged()
-                self.model.lookUpCircledArea(area, pageID: pageID)
+                self.model.translateArea(area, pageID: pageID, screenRect: self.screenRect(of: area, onPage: pageID))
             }
             return
         }
 
-        // Drawn along a circle, protractor or set square: lay the stroke onto its edge.
+        // Laser pen: the line shows for a moment and goes away; it is never saved.
+        if addedOneStroke, model.tool.kind == .laser {
+            let laserStroke = drawing.strokes.last
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak pageView] in
+                guard let pageView, let canvas = pageView.canvas, canvas === canvasView else { return }
+                var current = canvas.drawing
+                if let laserStroke, let index = current.strokes.lastIndex(where: {
+                    $0.renderBounds == laserStroke.renderBounds && $0.path.creationDate == laserStroke.path.creationDate
+                }) {
+                    current.strokes.remove(at: index)
+                    pageView.replaceDrawing(current)
+                }
+            }
+            return
+        }
+
+        // Shapes tool, and pens with an effect (dashed, rainbow…): rebuild the stroke.
+        if addedOneStroke, currentTool is PKInkingTool, let stroke = drawing.strokes.last {
+            var replacement: [PKStroke]?
+            if model.tool.kind == .shapes {
+                replacement = PenEffects.snapToShape(stroke).map { [$0] }
+            } else if let style = model.tool.style, style.effect != .none {
+                replacement = PenEffects.apply(style.effect, to: stroke)
+            }
+            if let replacement {
+                var rebuilt = drawing
+                rebuilt.strokes.removeLast()
+                rebuilt.strokes.append(contentsOf: replacement)
+                let result = rebuilt
+                let pageID = pageView.pageID
+                DispatchQueue.main.async { [weak self, weak pageView] in
+                    guard let self, let pageView, pageView.canvas === canvasView else { return }
+                    pageView.replaceDrawing(result)
+                    self.model.inkChanged(pageID: pageID, drawing: result)
+                    self.undoStateChanged()
+                }
+                return
+            }
+        }
+
+        // Drawn along a ruler, circle, protractor or set square: lay the stroke onto its edge.
         if addedOneStroke, currentTool is PKInkingTool, let guideView, !guideView.isHidden,
            let stroke = drawing.strokes.last, let snapped = guideView.snapped(stroke, in: canvasView) {
             var onEdge = drawing

@@ -35,6 +35,17 @@ struct TextToolsRequest: Identifiable {
     let origin: Origin
 }
 
+/// Text marked with the Translate tool.
+struct TranslationRequest: Identifiable {
+    let id = UUID()
+    let text: String
+    let pageID: UUID
+    /// The marked area, in page points.
+    let area: CGRect
+    /// Where the area is on screen (editor canvas coordinates), to place the result beside it.
+    let screenRect: CGRect?
+}
+
 /// Text read from inside a circle drawn on a page.
 struct CircleLookupRequest: Identifiable {
     let id = UUID()
@@ -87,7 +98,12 @@ final class EditorModel {
     /// Shows PencilKit's ruler on the page being written on.
     /// The drawing guide shown over the page (straight ruler, circle, protractor or set square).
     var guide: DrawingGuide?
+    var guideStyle = GuideStyle()
     var isRulerActive: Bool { guide == .ruler }
+    /// Text marked with the Translate tool, shown with its translation beside it.
+    var translation: TranslationRequest?
+    /// The floating calculator over the page.
+    var showsCalculator = false
     /// Text found inside a circle drawn with the Circle to Translate tool.
     var circleLookup: CircleLookupRequest?
     /// True while the circled area is being read.
@@ -112,6 +128,8 @@ final class EditorModel {
     /// Page to show first and query to highlight, when opened from a search result.
     @ObservationIgnored var openTarget: OpenTarget?
 
+    /// Handwriting read by Vision, per page and ink revision (search in this notebook).
+    @ObservationIgnored var recognizedInkCache: [UUID: (revision: Int, text: String)] = [:]
     @ObservationIgnored private var objectLayers: [UUID: PageObjectLayer] = [:]
     /// Pages whose objects file could not be decoded: never written, to protect the file.
     @ObservationIgnored private var unreadableObjectPages: Set<UUID> = []
@@ -459,6 +477,23 @@ final class EditorModel {
             kind: .text, frame: placement((width: width, height: height), on: page),
             text: trimmed, fontSize: fontSize, colorHex: tool.objectColorHex)
         add(object, to: page.id)
+    }
+
+    /// A text box placed just under an area of a page (for example a translation of marked text).
+    func insertLinkedText(_ text: String, below area: CGRect, pageID: UUID) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let page = manifest.pages.first(where: { $0.id == pageID }), !trimmed.isEmpty else { return }
+        let fontSize = 15.0
+        let width = min(max(Double(area.width), 240), page.size.width * 0.8)
+        let perLine = max(Int(width / (fontSize * 0.6)), 10)
+        let lineCount = trimmed.components(separatedBy: "\n")
+            .reduce(0) { $0 + max(1, Int((Double($1.count) / Double(perLine)).rounded(.up))) }
+        let height = Double(lineCount) * fontSize * 1.45 + 16
+        let frame = PageRect(
+            x: min(max(Double(area.minX), 0), max(page.size.width - width, 0)),
+            y: min(Double(area.maxY) + 6, max(page.size.height - height, 0)),
+            width: width, height: height)
+        add(PageObject(kind: .text, frame: frame, text: trimmed, fontSize: fontSize, colorHex: "0E7C86"), to: page.id)
     }
 
     /// A text box that opens another page or a web page (tap it in reading mode, or Open Link).

@@ -8,6 +8,9 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.smoothingStrength) private var smoothingStrength = 0.0
     @AppStorage(SettingsKey.scribbleToErase) private var scribbleToErase = true
     @AppStorage(AccentChoice.storageKey) private var interfaceColor = AccentChoice.cyan.rawValue
+    @AppStorage(AppearanceChoice.storageKey) private var appearance = AppearanceChoice.system.rawValue
+    @AppStorage(LibraryBackground.storageKey) private var libraryBackground = LibraryBackground.dawn.rawValue
+    @AppStorage(WritingSound.settingKey) private var writingSound = false
     @State private var showsWhatsNew = false
 
     var body: some View {
@@ -22,6 +25,7 @@ struct SettingsView: View {
 
             Section {
                 Toggle(isOn: $snapShapesOnHold) { Label { Text("Straighten shapes when holding the pen at the end") } icon: { IconBadge(symbol: "scribble", color: Vivid.purple) } }
+                Toggle(isOn: $writingSound) { Label { Text("Writing sound") } icon: { IconBadge(symbol: "speaker.wave.2.fill", color: Vivid.pink) } }
                 Toggle(isOn: $scribbleToErase) { Label { Text("Scribble over ink to erase it") } icon: { IconBadge(symbol: "eraser.fill", color: Vivid.pink) } }
                 VStack(alignment: .leading) {
                     Label { Text("Stroke smoothing") } icon: { IconBadge(symbol: "wand.and.stars", color: Vivid.teal) }
@@ -54,6 +58,20 @@ struct SettingsView: View {
                     Label { Text("Interface color") } icon: { IconBadge(symbol: "paintpalette.fill", color: Vivid.orange) }
                 }
                 .accessibilityIdentifier("settings.interfaceColor")
+                Picker(selection: $appearance) {
+                    ForEach(AppearanceChoice.allCases) { choice in
+                        Text(choice.title).tag(choice.rawValue)
+                    }
+                } label: {
+                    Label { Text("Appearance") } icon: { IconBadge(symbol: "moon.fill", color: Vivid.indigo) }
+                }
+                Picker(selection: $libraryBackground) {
+                    ForEach(LibraryBackground.allCases) { choice in
+                        Text(choice.title).tag(choice.rawValue)
+                    }
+                } label: {
+                    Label { Text("Library background") } icon: { IconBadge(symbol: "photo.fill", color: Vivid.teal) }
+                }
             }
 
             Section("New notebooks") {
@@ -66,14 +84,6 @@ struct SettingsView: View {
                 }
             }
 
-            Section("AI") {
-                NavigationLink {
-                    AISettingsView()
-                } label: {
-                    Label { Text("AI Assistant") } icon: { IconBadge(symbol: "sparkles", color: Vivid.purple) }
-                }
-                .accessibilityIdentifier("settings.ai")
-            }
 
             Section("Help") {
                 Button {

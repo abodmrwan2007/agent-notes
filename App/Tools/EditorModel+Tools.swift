@@ -41,9 +41,22 @@ extension EditorModel {
         return try await TextRecognizer.recognize(image)
     }
 
-    /// Circle to Translate: reads the text (handwriting or print) inside the circled area of a
-    /// page with on-device Vision, then offers translate, look up, search and link.
+    /// Translate tool: reads the text (handwriting or print) inside the marked area with
+    /// on-device Vision, then shows it with its translation beside the area.
+    func translateArea(_ area: CGRect, pageID: UUID, screenRect: CGRect?) {
+        readText(in: area, pageID: pageID) { [weak self] text in
+            self?.translation = TranslationRequest(text: text, pageID: pageID, area: area, screenRect: screenRect)
+        }
+    }
+
+    /// Reads the text inside the circled area and offers translate, look up, search and link.
     func lookUpCircledArea(_ area: CGRect, pageID: UUID) {
+        readText(in: area, pageID: pageID) { [weak self] text in
+            self?.circleLookup = CircleLookupRequest(text: text, pageID: pageID, area: area)
+        }
+    }
+
+    private func readText(in area: CGRect, pageID: UUID, then deliver: @escaping (String) -> Void) {
         guard let page = manifest.pages.first(where: { $0.id == pageID }),
               area.width > 4, area.height > 4 else { return }
         persistNow()
@@ -60,11 +73,22 @@ extension EditorModel {
             guard !crop.isEmpty, let piece = cgImage.cropping(to: crop) else { return }
             do {
                 let text = try await TextRecognizer.recognize(UIImage(cgImage: piece))
-                circleLookup = CircleLookupRequest(text: text, pageID: pageID, area: area)
+                deliver(text)
             } catch {
                 alertMessage = String(localized: "No text was found inside the circle.")
             }
         }
+    }
+
+    /// The handwriting on a page as text (read once per change of the page's ink).
+    func recognizedHandwriting(on page: PageRecord) async -> String? {
+        let revision = inkRevisions[page.id, default: 0]
+        if let cached = recognizedInkCache[page.id], cached.revision == revision { return cached.text }
+        guard case .drawing(let drawing) = loadInk(for: page.id), !drawing.strokes.isEmpty else { return nil }
+        let image = renderPage(page, inkOnly: true, maxDimension: 1600)
+        let text = (try? await TextRecognizer.recognize(image)) ?? ""
+        recognizedInkCache[page.id] = (revision, text)
+        return text
     }
 
     /// Cuts the subject of the selected picture out of its background (iPadOS 17 and later).

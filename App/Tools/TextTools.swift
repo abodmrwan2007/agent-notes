@@ -36,6 +36,18 @@ final class SpeechReader: NSObject, AVSpeechSynthesizerDelegate {
         onChange?()
     }
 
+    /// Reads `text` in a given language (for example "en" or "ar").
+    func speak(_ text: String, language: String) {
+        if synthesizer.isSpeaking { synthesizer.stopSpeaking(at: .immediate) }
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: language)
+            ?? AVSpeechSynthesisVoice(language: AVSpeechSynthesisVoice.currentLanguageCode())
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers])
+        synthesizer.speak(utterance)
+        isSpeaking = true
+        onChange?()
+    }
+
     nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
         Task { @MainActor in
             self.isSpeaking = false

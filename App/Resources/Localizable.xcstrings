@@ -21,6 +21,16 @@
         }
       }
     },
+    "%lld notes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ملاحظات"
+          }
+        }
+      }
+    },
     "%lld pages": {
       "localizations": {
         "ar": {
@@ -41,12 +51,22 @@
         }
       }
     },
-    "3D Heart": {
+    "%lld seconds": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "القلب ثلاثي الأبعاد"
+            "value": "%lld ثانية"
+          }
+        }
+      }
+    },
+    "24 pens, rulers and a new editor": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "٢٤ قلماً ومساطر ومحرر جديد"
           }
         }
       }
@@ -91,12 +111,32 @@
         }
       }
     },
+    "A new library": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مكتبة جديدة"
+          }
+        }
+      }
+    },
     "A page in this notebook": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "صفحة في هذا الدفتر"
+          }
+        }
+      }
+    },
+    "A soft pen-on-paper sound while you write.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صوت ناعم لقلم على ورق أثناء الكتابة."
           }
         }
       }
@@ -241,12 +281,52 @@
         }
       }
     },
+    "Add Text Box": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة مربع نص"
+          }
+        }
+      }
+    },
+    "Add and edit text boxes and notes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف مربعات النص والملاحظات وعدّلها"
+          }
+        }
+      }
+    },
+    "Add bookmarks to get to important pages quickly.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف إشارات مرجعية للوصول السريع إلى الصفحات المهمة."
+          }
+        }
+      }
+    },
     "Add from Photos": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إضافة من الصور"
+          }
+        }
+      }
+    },
+    "Add to Favorites": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أضف إلى المفضلة"
           }
         }
       }
@@ -291,6 +371,16 @@
         }
       }
     },
+    "Advanced": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعدادات متقدمة"
+          }
+        }
+      }
+    },
     "Alkali metal": {
       "localizations": {
         "ar": {
@@ -317,16 +407,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "العناصر الـ118 كلها مع الرموز والكتل والمجموعات."
-          }
-        }
-      }
-    },
-    "All Notes": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "كل الملاحظات"
           }
         }
       }
@@ -491,16 +571,6 @@
         }
       }
     },
-    "Atlas": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الأطلس"
-          }
-        }
-      }
-    },
     "Atlas in the sidebar: turn and zoom a 3D heart, tap a part to see its name in Arabic and English, hide parts or make the walls see-through to look at the valves.": {
       "localizations": {
         "ar": {
@@ -537,6 +607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الصوت"
+          }
+        }
+      }
+    },
+    "Automatic": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تلقائي"
           }
         }
       }
@@ -591,6 +671,16 @@
         }
       }
     },
+    "Basic": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أساسي"
+          }
+        }
+      }
+    },
     "Blank": {
       "localizations": {
         "ar": {
@@ -607,6 +697,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فارغة (اختبر نفسك)"
+          }
+        }
+      }
+    },
+    "Blossom": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زهر"
           }
         }
       }
@@ -637,6 +737,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "إشارة مرجعية للصفحة"
+          }
+        }
+      }
+    },
+    "Bookmark This Page": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضع إشارة على هذه الصفحة"
+          }
+        }
+      }
+    },
+    "Bookmarks": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإشارات المرجعية"
           }
         }
       }
@@ -701,22 +821,22 @@
         }
       }
     },
-    "Brushes": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الفُرَش"
-          }
-        }
-      }
-    },
     "Brushes and ruler": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الفُرَش والمسطرة"
+          }
+        }
+      }
+    },
+    "Calculator": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الآلة الحاسبة"
           }
         }
       }
@@ -831,6 +951,16 @@
         }
       }
     },
+    "Choose Photo…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر صورة…"
+          }
+        }
+      }
+    },
     "Choose the Select Text tool and drag across a PDF, then Copy or Where Else?": {
       "localizations": {
         "ar": {
@@ -847,16 +977,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "دائرة"
-          }
-        }
-      }
-    },
-    "Circle a word or sentence to translate it, look it up or search for it.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حوّط كلمة أو جملة لتترجمها أو تبحث عن معناها أو تبحث عنها."
           }
         }
       }
@@ -911,12 +1031,32 @@
         }
       }
     },
+    "Close": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق"
+          }
+        }
+      }
+    },
     "Color": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "لون"
+          }
+        }
+      }
+    },
+    "Colourful folders, notes with covers, your own photo as a cover, Flashcards at the top, and Dark Mode in the sidebar.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجلدات ملوّنة، وملاحظات بأغلفة، وصورتك غلافاً، والبطاقات التعليمية في الأعلى، والوضع الداكن في القائمة الجانبية."
           }
         }
       }
@@ -931,22 +1071,22 @@
         }
       }
     },
-    "Community": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المجتمع"
-          }
-        }
-      }
-    },
     "Completed focus sessions: %lld": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "جلسات التركيز المكتملة: %lld"
+          }
+        }
+      }
+    },
+    "Contents": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المحتويات"
           }
         }
       }
@@ -1051,6 +1191,16 @@
         }
       }
     },
+    "Customize Toolbar": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تخصيص شريط الأدوات"
+          }
+        }
+      }
+    },
     "Cyan": {
       "localizations": {
         "ar": {
@@ -1081,6 +1231,36 @@
         }
       }
     },
+    "Dark": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "داكن"
+          }
+        }
+      }
+    },
+    "Dark Mode": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوضع الداكن"
+          }
+        }
+      }
+    },
+    "Dashed Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم متقطع"
+          }
+        }
+      }
+    },
     "Date Created": {
       "localizations": {
         "ar": {
@@ -1101,6 +1281,16 @@
         }
       }
     },
+    "Dawn": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فجر"
+          }
+        }
+      }
+    },
     "Deck actions": {
       "localizations": {
         "ar": {
@@ -1117,6 +1307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مجموعات تصنعها أو تحفظها من الذكاء الاصطناعي، تُراجع عندما يحين موعدها."
+          }
+        }
+      }
+    },
+    "Decorate your notes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "زيّن ملاحظاتك"
           }
         }
       }
@@ -1221,12 +1421,32 @@
         }
       }
     },
+    "Detect Language": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتشاف اللغة"
+          }
+        }
+      }
+    },
     "Development data set. It has not yet been validated against IUPAC values and must not be used as a reference.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "بيانات تطويرية لم تُدقَّق بعد مقابل قيم IUPAC، ولا يجوز اعتمادها مرجعًا."
+          }
+        }
+      }
+    },
+    "Dictionary": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القاموس"
           }
         }
       }
@@ -1271,6 +1491,36 @@
         }
       }
     },
+    "Dotted Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم منقّط"
+          }
+        }
+      }
+    },
+    "Double-line Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم بخطين"
+          }
+        }
+      }
+    },
+    "Drag across the text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب فوق النص"
+          }
+        }
+      }
+    },
     "Drag across the text of a PDF page to select it.": {
       "localizations": {
         "ar": {
@@ -1281,12 +1531,32 @@
         }
       }
     },
+    "Drag to reorder. The order is kept for every notebook.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب لإعادة الترتيب. يبقى الترتيب لكل الدفاتر."
+          }
+        }
+      }
+    },
     "Drag to turn, pinch to zoom, tap a part to name it.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "اسحب للتدوير، وقرّب بإصبعين للتكبير، واضغط على جزء لترى اسمه."
+          }
+        }
+      }
+    },
+    "Draw a line, circle or box and hold the pen still: it becomes perfect.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسم خطاً أو دائرة أو مربعاً وأبقِ القلم ثابتاً: يصبح مثالياً."
           }
         }
       }
@@ -1311,12 +1581,52 @@
         }
       }
     },
+    "Draw a line, circle, oval, rectangle or triangle: it becomes perfect.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسم خطاً أو دائرة أو شكلاً بيضاوياً أو مستطيلاً أو مثلثاً: يصبح مثالياً."
+          }
+        }
+      }
+    },
+    "Draw around the text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسم حول النص"
+          }
+        }
+      }
+    },
+    "Draw perfect shapes easily": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسم أشكالاً مثالية بسهولة"
+          }
+        }
+      }
+    },
     "Draw with finger": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الرسم بالإصبع"
+          }
+        }
+      }
+    },
+    "Draw with your finger or only with Apple Pencil": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسم بإصبعك أو بقلم Apple فقط"
           }
         }
       }
@@ -1391,6 +1701,16 @@
         }
       }
     },
+    "Editor Settings": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعدادات المحرر"
+          }
+        }
+      }
+    },
     "Ellipse": {
       "localizations": {
         "ar": {
@@ -1451,6 +1771,16 @@
         }
       }
     },
+    "Erase handwriting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امسح الكتابة اليدوية"
+          }
+        }
+      }
+    },
     "Erased %lld strokes": {
       "localizations": {
         "ar": {
@@ -1471,42 +1801,12 @@
         }
       }
     },
-    "Eraser mode": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "وضع الممحاة"
-          }
-        }
-      }
-    },
     "Exam": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "امتحان"
-          }
-        }
-      }
-    },
-    "Explain": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اشرح"
-          }
-        }
-      }
-    },
-    "Explore the anatomy atlas": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "استكشف أطلس التشريح"
           }
         }
       }
@@ -1581,6 +1881,16 @@
         }
       }
     },
+    "Felt-tip Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم لبّاد"
+          }
+        }
+      }
+    },
     "Fineliner": {
       "localizations": {
         "ar": {
@@ -1617,16 +1927,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "بطاقات واختبار"
-          }
-        }
-      }
-    },
-    "Flashcards, calculator, timer": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بطاقات وآلة حاسبة ومؤقّت"
           }
         }
       }
@@ -1721,12 +2021,42 @@
         }
       }
     },
+    "Freehand": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رسم حر"
+          }
+        }
+      }
+    },
+    "From": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "من"
+          }
+        }
+      }
+    },
     "Front": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الوجه"
+          }
+        }
+      }
+    },
+    "Frosted": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مصنفر"
           }
         }
       }
@@ -1751,12 +2081,42 @@
         }
       }
     },
+    "Gel Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم جل"
+          }
+        }
+      }
+    },
     "Generate Image…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "توليد صورة…"
+          }
+        }
+      }
+    },
+    "Glitter Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم لامع"
+          }
+        }
+      }
+    },
+    "Gradient Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم متدرّج"
           }
         }
       }
@@ -1777,6 +2137,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "راسم الدوال"
+          }
+        }
+      }
+    },
+    "Gray": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رمادي"
           }
         }
       }
@@ -1841,6 +2211,26 @@
         }
       }
     },
+    "Hand / Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبديل اليد/القلم"
+          }
+        }
+      }
+    },
+    "Handwriting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكتابة اليدوية"
+          }
+        }
+      }
+    },
     "Handwriting Calculator": {
       "localizations": {
         "ar": {
@@ -1901,6 +2291,16 @@
         }
       }
     },
+    "Hidden tools": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأدوات المخفية"
+          }
+        }
+      }
+    },
     "Hide": {
       "localizations": {
         "ar": {
@@ -1921,6 +2321,26 @@
         }
       }
     },
+    "Hide Side Tools": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إخفاء الأدوات الجانبية"
+          }
+        }
+      }
+    },
+    "Highlight what matters": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ميّز المحتوى المهم"
+          }
+        }
+      }
+    },
     "Highlighter": {
       "localizations": {
         "ar": {
@@ -1937,6 +2357,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "السجل"
+          }
+        }
+      }
+    },
+    "Hold to draw shapes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط مطوّلاً لرسم الأشكال"
+          }
+        }
+      }
+    },
+    "Home": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرئيسي"
           }
         }
       }
@@ -1977,16 +2417,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "استيراد بطاقات (TSV أو CSV)"
-          }
-        }
-      }
-    },
-    "Import Files": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "استيراد ملفات"
           }
         }
       }
@@ -2051,12 +2481,42 @@
         }
       }
     },
+    "In the toolbar": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "في شريط الأدوات"
+          }
+        }
+      }
+    },
     "Insert": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إدراج"
+          }
+        }
+      }
+    },
+    "Insert Image": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إدراج صورة"
+          }
+        }
+      }
+    },
+    "Insert a picture from Photos": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أدرج صورة من الصور"
           }
         }
       }
@@ -2161,6 +2621,26 @@
         }
       }
     },
+    "Laser Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم الليزر"
+          }
+        }
+      }
+    },
+    "Laser lines fade away by themselves. Nothing is saved.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خطوط الليزر تختفي وحدها، ولا يُحفظ منها شيء."
+          }
+        }
+      }
+    },
     "Lasso": {
       "localizations": {
         "ar": {
@@ -2201,12 +2681,32 @@
         }
       }
     },
+    "Library background": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خلفية المكتبة"
+          }
+        }
+      }
+    },
     "Library index database (not used in the Swift Playgrounds build).": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "قاعدة بيانات فهرس المكتبة (غير مستخدمة في نسخة Swift Playgrounds)."
+          }
+        }
+      }
+    },
+    "Light": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فاتح"
           }
         }
       }
@@ -2231,6 +2731,16 @@
         }
       }
     },
+    "Lines that disappear by themselves": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خطوط تختفي وحدها"
+          }
+        }
+      }
+    },
     "Link to": {
       "localizations": {
         "ar": {
@@ -2247,6 +2757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "رابط…"
+          }
+        }
+      }
+    },
+    "Listen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استماع"
           }
         }
       }
@@ -2321,12 +2841,12 @@
         }
       }
     },
-    "Marker": {
+    "Mark text to translate it": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "قلم تظليل"
+            "value": "حدّد النص لترجمته"
           }
         }
       }
@@ -2421,12 +2941,32 @@
         }
       }
     },
-    "Move the guide with one finger, turn it with two, pinch to resize. Draw along an edge.": {
+    "More": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "حرّك الأداة بإصبع، ودوّرها بإصبعين، وقرّب الإصبعين أو باعدهما لتغيير الحجم. ارسم على طول الحافة."
+            "value": "المزيد"
+          }
+        }
+      }
+    },
+    "Move the ruler with one finger and turn it with two. Draw along an edge: the line snaps onto it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حرّك المسطرة بإصبع ودوّرها بإصبعين. ارسم على طول الحافة فيلتصق الخط بها."
+          }
+        }
+      }
+    },
+    "Move the ruler with one finger, turn it with two. Draw along an edge.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حرّك المسطرة بإصبع ودوّرها بإصبعين. ارسم على طول الحافة."
           }
         }
       }
@@ -2527,6 +3067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحتاج إلى محتوى دراسي مُراجَع."
+          }
+        }
+      }
+    },
+    "Neon Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم نيون"
           }
         }
       }
@@ -2771,16 +3321,6 @@
         }
       }
     },
-    "Notebooks": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الدفاتر"
-          }
-        }
-      }
-    },
     "Notebooks that already use it keep their copy.": {
       "localizations": {
         "ar": {
@@ -2811,6 +3351,16 @@
         }
       }
     },
+    "Notes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملاحظات"
+          }
+        }
+      }
+    },
     "Notes are stored only on this device in this build. The AI assistant sends only the pages you choose. Sync and subscriptions are not implemented yet.": {
       "localizations": {
         "ar": {
@@ -2827,6 +3377,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "لا شيء مستحق: راجع كل البطاقات"
+          }
+        }
+      }
+    },
+    "Nothing found.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُعثر على شيء."
           }
         }
       }
@@ -2871,16 +3431,6 @@
         }
       }
     },
-    "Objects": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "العناصر"
-          }
-        }
-      }
-    },
     "Ocean": {
       "localizations": {
         "ar": {
@@ -2907,6 +3457,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "يُعلَن عن نهاية الجلسة الحالية فقط. المؤقت نفسه يستمر في العمل دون إشعارات."
+          }
+        }
+      }
+    },
+    "Opacity": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشفافية"
           }
         }
       }
@@ -2961,12 +3521,12 @@
         }
       }
     },
-    "Opt-in sharing stays disabled until reporting, blocking and moderation services exist.": {
+    "Options": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تبقى المشاركة الاختيارية معطّلة إلى أن تتوفر خدمات الإبلاغ والحظر والإشراف."
+            "value": "الخيارات"
           }
         }
       }
@@ -2977,6 +3537,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Opus الأقوى والأغلى، وHaiku أرخص بكثير. تلخيص صفحة واحدة يكلّف تقريبًا بضعة سنتات مع Opus، وأقل من سنت مع Haiku."
+          }
+        }
+      }
+    },
+    "Orange": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برتقالي"
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النص الأصلي"
           }
         }
       }
@@ -2997,16 +3577,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "PDF مع التعليقات (مسطّح)"
-          }
-        }
-      }
-    },
-    "PDFs, pictures, notebooks": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ملفات PDF وصور ودفاتر"
           }
         }
       }
@@ -3141,22 +3711,32 @@
         }
       }
     },
-    "Pen": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قلم حبر"
-          }
-        }
-      }
-    },
     "Pencil": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "قلم رصاص"
+          }
+        }
+      }
+    },
+    "Pens and Brushes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقلام وفرش"
+          }
+        }
+      }
+    },
+    "Pens and brushes for writing and drawing": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أقلام وفرش للكتابة والرسم"
           }
         }
       }
@@ -3191,12 +3771,32 @@
         }
       }
     },
+    "Pick Translate and drag across text: the translation appears right next to it, with listen, dictionary and web search. Writing sound and the stabilizer are in the pen's Advanced tab.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر أداة الترجمة واسحب فوق النص: تظهر الترجمة بجانبه مباشرة مع الاستماع والقاموس والبحث في الإنترنت. صوت الكتابة ومثبّت الخط في تبويب «إعدادات متقدمة» للقلم."
+          }
+        }
+      }
+    },
     "Pick the circle tool beside the lasso and circle a word or sentence, handwritten or printed: translate it, look it up, search the web or your notes, or put a link to it on the page.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "اختر أداة التحويط بجانب أداة التحديد، وحوّط كلمة أو جملة مكتوبة بخط اليد أو مطبوعة: ترجمها، أو ابحث عن معناها، أو ابحث عنها في الإنترنت أو في ملاحظاتك، أو ضع رابطاً لها على الصفحة."
+          }
+        }
+      }
+    },
+    "Pink": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وردي"
           }
         }
       }
@@ -3411,12 +4011,32 @@
         }
       }
     },
+    "Rainbow Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم قوس قزح"
+          }
+        }
+      }
+    },
     "Read Aloud": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "اقرأ بصوت عالٍ"
+          }
+        }
+      }
+    },
+    "Read aloud": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "القراءة بصوت عالٍ"
           }
         }
       }
@@ -3431,12 +4051,12 @@
         }
       }
     },
-    "Read from your circle. Fix any misread letters before translating or searching.": {
+    "Read from the marked area. Fix any misread letters before translating or searching.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "هذا ما قُرئ من داخل الدائرة. صحّح أي حرف مقروء خطأً قبل الترجمة أو البحث."
+            "value": "هذا ما قُرئ من المنطقة المحددة. صحّح أي حرف مقروء خطأً قبل الترجمة أو البحث."
           }
         }
       }
@@ -3461,22 +4081,32 @@
         }
       }
     },
-    "Reading the circle…": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ قراءة ما حوّطته…"
-          }
-        }
-      }
-    },
     "Reading the page…": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "يقرأ الصفحة…"
+          }
+        }
+      }
+    },
+    "Reading the text…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ قراءة النص…"
+          }
+        }
+      }
+    },
+    "Reading your handwriting…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ قراءة خط يدك…"
           }
         }
       }
@@ -3537,6 +4167,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "تسجيل"
+          }
+        }
+      }
+    },
+    "Record Audio": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تسجيل الصوت"
+          }
+        }
+      }
+    },
+    "Record audio in sync with your writing": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجّل الصوت متزامناً مع كتابتك"
           }
         }
       }
@@ -3611,12 +4261,32 @@
         }
       }
     },
+    "Red": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أحمر"
+          }
+        }
+      }
+    },
     "Redo": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "إعادة"
+          }
+        }
+      }
+    },
+    "Reed Pen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قلم قصب"
           }
         }
       }
@@ -3677,6 +4347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "إزالة القفل"
+          }
+        }
+      }
+    },
+    "Remove from Favorites": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة من المفضلة"
           }
         }
       }
@@ -3831,6 +4511,16 @@
         }
       }
     },
+    "Result on screen": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النتيجة على الشاشة"
+          }
+        }
+      }
+    },
     "Results you calculate appear here.": {
       "localizations": {
         "ar": {
@@ -3867,6 +4557,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تدوير"
+          }
+        }
+      }
+    },
+    "Rotation": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الدوران"
           }
         }
       }
@@ -3971,6 +4671,16 @@
         }
       }
     },
+    "Scientific": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "علمية"
+          }
+        }
+      }
+    },
     "Scientific Calculator": {
       "localizations": {
         "ar": {
@@ -3997,6 +4707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الخربشة فوق الحبر تمسحه"
+          }
+        }
+      }
+    },
+    "Scribble over writing to erase it, without picking the eraser.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خربش فوق الكتابة لمسحها دون اختيار الممحاة."
           }
         }
       }
@@ -4051,6 +4771,26 @@
         }
       }
     },
+    "Search in": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في"
+          }
+        }
+      }
+    },
+    "Search in Notebook": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في الدفتر"
+          }
+        }
+      }
+    },
     "Search in the sidebar finds words in titles, PDFs and typed text, in Arabic and English.": {
       "localizations": {
         "ar": {
@@ -4061,12 +4801,32 @@
         }
       }
     },
+    "Search in this notebook": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث في هذا الدفتر"
+          }
+        }
+      }
+    },
     "Search the Web": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "ابحث في الإنترنت"
+          }
+        }
+      }
+    },
+    "Search the text of PDFs or your handwritten notes here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ابحث هنا في نصوص ملفات PDF أو في ملاحظاتك المكتوبة بخط اليد."
           }
         }
       }
@@ -4101,6 +4861,16 @@
         }
       }
     },
+    "Searching…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ البحث…"
+          }
+        }
+      }
+    },
     "See-through walls": {
       "localizations": {
         "ar": {
@@ -4127,6 +4897,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "حدّد نص PDF وانسخه"
+          }
+        }
+      }
+    },
+    "Select and move handwriting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حدّد الكتابة اليدوية وحرّكها"
+          }
+        }
+      }
+    },
+    "Select the text of a PDF": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حدّد نص ملف PDF"
           }
         }
       }
@@ -4191,6 +4981,16 @@
         }
       }
     },
+    "Shapes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأشكال"
+          }
+        }
+      }
+    },
     "Shapes and smoothing": {
       "localizations": {
         "ar": {
@@ -4211,12 +5011,42 @@
         }
       }
     },
+    "Show Side Tools": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار الأدوات الجانبية"
+          }
+        }
+      }
+    },
     "Show all": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "عرض الكل"
+          }
+        }
+      }
+    },
+    "Show as Grid": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض كشبكة"
+          }
+        }
+      }
+    },
+    "Show as List": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض كقائمة"
           }
         }
       }
@@ -4241,6 +5071,26 @@
         }
       }
     },
+    "Size": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحجم"
+          }
+        }
+      }
+    },
+    "Sketch Pencil": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رصاص للرسم"
+          }
+        }
+      }
+    },
     "Sky": {
       "localizations": {
         "ar": {
@@ -4257,6 +5107,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "شبكة صغيرة"
+          }
+        }
+      }
+    },
+    "Smooths shaky lines for neater handwriting. It is applied when you lift the pen.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينعّم الخطوط المرتجفة لكتابة أجمل، ويُطبَّق عند رفع القلم."
+          }
+        }
+      }
+    },
+    "Soft Highlighter": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمييز ناعم"
           }
         }
       }
@@ -4311,6 +5181,16 @@
         }
       }
     },
+    "Stabilizer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مثبّت الخط"
+          }
+        }
+      }
+    },
     "Star": {
       "localizations": {
         "ar": {
@@ -4327,16 +5207,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "ابدأ"
-          }
-        }
-      }
-    },
-    "Start writing now": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ابدأ الكتابة الآن"
           }
         }
       }
@@ -4431,6 +5301,16 @@
         }
       }
     },
+    "Straight Highlighter": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمييز بخط مستقيم"
+          }
+        }
+      }
+    },
     "Straighten shapes when holding the pen at the end": {
       "localizations": {
         "ar": {
@@ -4491,16 +5371,6 @@
         }
       }
     },
-    "Study Tools": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أدوات الدراسة"
-          }
-        }
-      }
-    },
     "Study in the sidebar: scientific calculator, graphing, periodic table and focus timer.": {
       "localizations": {
         "ar": {
@@ -4527,6 +5397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الدراسة ◂ البطاقات: مجموعات بمراجعة متباعدة (صعبة، تذكّرتها، سهلة)، واحفظ بطاقات الذكاء الاصطناعي كمجموعة. إدراج ◂ رابط… إلى صفحة أخرى أو موقع. اضغط مطولًا على تسجيل لتحويله إلى نص. في المكتبة اضغط مطولًا على دفتر ◂ سجل النسخ…."
+          }
+        }
+      }
+    },
+    "Style": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النمط"
           }
         }
       }
@@ -4567,6 +5447,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "غروب"
+          }
+        }
+      }
+    },
+    "Swap languages": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبديل اللغتين"
+          }
+        }
+      }
+    },
+    "Switch back automatically": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التبديل التلقائي إلى الأداة السابقة"
           }
         }
       }
@@ -4641,6 +5541,16 @@
         }
       }
     },
+    "Tap a pen twice for 24 pens and brushes (rainbow, neon, dashed, glitter, tape…), a big colour grid, thickness, opacity and favourites. On the left: rulers, calculator, recordings, bookmarks, contents, timer and search.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على القلم مرتين لتجد ٢٤ قلماً وفرشاة (قوس قزح، نيون، متقطع، لامع، شريط لاصق…) وشبكة ألوان كبيرة والسُّمك والشفافية والمفضلة. وعلى اليسار: المساطر والآلة الحاسبة والتسجيلات والإشارات المرجعية والمحتويات والمؤقت والبحث."
+          }
+        }
+      }
+    },
     "Tap a word you wrote during a recording to play the lecture from that moment. Writing is paused while this is on. Touch and hold a recording to transcribe it.": {
       "localizations": {
         "ar": {
@@ -4691,6 +5601,16 @@
         }
       }
     },
+    "Tape": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شريط لاصق"
+          }
+        }
+      }
+    },
     "Taped": {
       "localizations": {
         "ar": {
@@ -4727,6 +5647,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مربع نص"
+          }
+        }
+      }
+    },
+    "Text Tool": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أداة النص"
           }
         }
       }
@@ -5041,6 +5971,16 @@
         }
       }
     },
+    "This PDF has no table of contents.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف PDF هذا ليس فيه فهرس."
+          }
+        }
+      }
+    },
     "This character is not understood: %@": {
       "localizations": {
         "ar": {
@@ -5097,6 +6037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "هذا الملف ليس حزمة دفتر صالحة."
+          }
+        }
+      }
+    },
+    "This iPad shows translations in Apple's translation window.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الآيباد يعرض الترجمة في نافذة الترجمة من Apple."
           }
         }
       }
@@ -5181,6 +6131,26 @@
         }
       }
     },
+    "Time's up": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهى الوقت"
+          }
+        }
+      }
+    },
+    "Timer": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المؤقت"
+          }
+        }
+      }
+    },
     "Tip: select text on a PDF page with the Select Text tool, then tap Explain.": {
       "localizations": {
         "ar": {
@@ -5197,6 +6167,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "العنوان"
+          }
+        }
+      }
+    },
+    "To": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلى"
           }
         }
       }
@@ -5227,16 +6207,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "الأدوات"
-          }
-        }
-      }
-    },
-    "Tools and Stickers": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الأدوات والملصقات"
           }
         }
       }
@@ -5361,12 +6331,52 @@
         }
       }
     },
+    "Translate beside your notes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الترجمة بجانب ملاحظاتك"
+          }
+        }
+      }
+    },
     "Translate, look up and hear Arabic and English text.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "ترجم وابحث واسمع النصوص العربية والإنجليزية."
+          }
+        }
+      }
+    },
+    "Translating…": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الترجمة…"
+          }
+        }
+      }
+    },
+    "Translation": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الترجمة"
+          }
+        }
+      }
+    },
+    "Translation runs on this iPad with Apple's translation. The first time, iPadOS may ask to download the languages.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الترجمة تعمل على هذا الآيباد بترجمة Apple. في أول مرة قد يطلب iPadOS تنزيل اللغات."
           }
         }
       }
@@ -5467,6 +6477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "فتح القفل"
+          }
+        }
+      }
+    },
+    "Until closed": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حتى الإغلاق"
           }
         }
       }
@@ -5591,6 +6611,16 @@
         }
       }
     },
+    "When you lift the eraser, the pen or highlighter you used before comes back.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عندما ترفع الممحاة يعود القلم أو أداة التمييز التي كنت تستخدمها."
+          }
+        }
+      }
+    },
     "Where Else?": {
       "localizations": {
         "ar": {
@@ -5621,6 +6651,16 @@
         }
       }
     },
+    "Wide Highlighter": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمييز عريض"
+          }
+        }
+      }
+    },
     "Work and break sessions that keep counting in the background.": {
       "localizations": {
         "ar": {
@@ -5631,12 +6671,12 @@
         }
       }
     },
-    "Workspace": {
+    "Write": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مساحة العمل"
+            "value": "كتابة"
           }
         }
       }
@@ -5661,6 +6701,16 @@
         }
       }
     },
+    "Write a sum such as 12 × 3 + 4, then tap =. Check what was read before trusting the answer.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتب عملية مثل 12 × 3 + 4 ثم اضغط =. تأكد مما قُرئ قبل أن تعتمد على النتيجة."
+          }
+        }
+      }
+    },
     "Writing": {
       "localizations": {
         "ar": {
@@ -5671,12 +6721,32 @@
         }
       }
     },
+    "Writing sound": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صوت الكتابة"
+          }
+        }
+      }
+    },
     "Wrong number of values for %@.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "عدد القيم غير صحيح للدالة %@."
+          }
+        }
+      }
+    },
+    "Yellow": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصفر"
           }
         }
       }

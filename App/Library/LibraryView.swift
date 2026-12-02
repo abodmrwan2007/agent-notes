@@ -1,6 +1,15 @@
 import AgentNotesCore
+import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
+
+/// Notes or flashcards, chosen at the top of the library.
+enum LibraryMode: String, CaseIterable, Identifiable {
+    case notes
+    case flashcards
+
+    var id: String { rawValue }
+}
 
 struct LibraryView: View {
     let item: SidebarItem
@@ -8,6 +17,8 @@ struct LibraryView: View {
     @Environment(AppModel.self) private var app
     @AppStorage(SettingsKey.librarySort) private var sortRaw = LibrarySort.modified.rawValue
     @AppStorage(SettingsKey.defaultTemplate) private var defaultTemplateRaw = PageTemplate.ruled.rawValue
+    @AppStorage("library.listLayout") private var showsList = false
+    @State private var mode = LibraryMode.notes
     @State private var search = ""
     @State private var isImporting = false
     @State private var prompt: NamePrompt?
@@ -15,6 +26,9 @@ struct LibraryView: View {
     @State private var isConfirmingEmptyTrash = false
     @State private var taggedDocument: DocumentRow?
     @State private var historyDocument: DocumentRow?
+    @State private var coverPhotoDocument: DocumentRow?
+    @State private var pickedCover: PhotosPickerItem?
+    @State private var refreshToken = 0
 
     private var library: LibraryModel { app.library }
     private var sort: LibrarySort { LibrarySort(rawValue: sortRaw) ?? .modified }
@@ -32,56 +46,115 @@ struct LibraryView: View {
         case .trash: return Text("Trash")
         case .folder(let id): return Text(verbatim: library.folderName(id: id) ?? "")
         case .tag(let tag): return Text(verbatim: "#" + tag)
-        default: return Text("All Notes")
+        default: return Text("Home")
         }
     }
 
     var body: some View {
-        let documents = library.documents(for: item, search: search, sort: sort)
+        Group {
+            if mode == .flashcards {
+                FlashcardDecksView()
+            } else {
+                notes
+            }
+        }
+        .toolbar {
+            if item == .all {
+                ToolbarItem(placement: .principal) {
+                    Picker("Library", selection: $mode) {
+                        Label("Notes", systemImage: "book.closed").tag(LibraryMode.notes)
+                        Label("Flashcards", systemImage: "rectangle.on.rectangle.angled").tag(LibraryMode.flashcards)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 320)
+                    .accessibilityIdentifier("library.mode")
+                }
+            }
+        }
+    }
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                if showsQuickActions, !documents.isEmpty {
-                    LibraryQuickActions(
-                        onQuickNote: quickNote,
-                        onImport: { isImporting = true },
-                        onStudy: { app.sidebarSelection = .study },
-                        onAtlas: { app.sidebarSelection = .atlas })
+    private var showsFolders: Bool {
+        search.isEmpty && (item == .all || folderID != nil)
+    }
+
+    private var notes: some View {
+        let documents = library.documents(for: item, search: search, sort: sort)
+        let folders = showsFolders ? library.childFolders(of: folderID) : []
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                header
+                if !folders.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 230, maximum: 320), spacing: 16)], spacing: 16) {
+                        ForEach(folders) { folder in
+                            FolderCard(
+                                folder: folder,
+                                count: library.documents(for: .folder(folder.id), search: "", sort: sort).count
+                            ) {
+                                app.sidebarSelection = .folder(folder.id)
+                            } onRename: {
+                                prompt = NamePrompt(title: "Rename Folder", initialText: folder.name) { name in
+                                    library.renameFolder(id: folder.id, to: name)
+                                }
+                            } onColor: { raw in
+                                FolderColors.set(raw, for: folder.id)
+                                refreshToken += 1
+                            }
+                        }
+                    }
+                    .id(refreshToken)
                 }
                 if !documents.isEmpty {
-                    let sectionTitle: LocalizedStringKey = isTrash ? "In the Trash" : "Notebooks"
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "doc.text").foregroundStyle(Vivid.blue)
+                        let sectionTitle: LocalizedStringKey = isTrash ? "In the Trash" : "Notes"
                         Text(sectionTitle)
-                            .font(.system(.title2, design: .rounded).weight(.heavy))
-                            .foregroundStyle(LinearGradient(
-                                colors: [Vivid.purple, Vivid.pink, Vivid.orange],
-                                startPoint: .leading, endPoint: .trailing))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(Theme.text)
                         Text(verbatim: "\(documents.count)")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 9)
                             .padding(.vertical, 2)
-                            .background(Capsule().fill(LinearGradient(
-                                colors: [Vivid.pink, Vivid.orange], startPoint: .leading, endPoint: .trailing)))
+                            .background(Capsule().fill(Vivid.blue.gradient))
+                        Spacer()
                     }
-                    .padding(.horizontal, 28)
+                    .padding(.top, 6)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 160, maximum: 210), spacing: 26)], spacing: 30) {
-                    ForEach(documents) { document in
-                        DocumentCard(document: document)
-                            .onTapGesture { app.open(document) }
-                            .contextMenu { menu(for: document) }
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("library.card")
+                if showsList {
+                    VStack(spacing: 10) {
+                        ForEach(documents) { document in
+                            DocumentListRow(document: document)
+                                .onTapGesture { app.open(document) }
+                                .contextMenu { menu(for: document) }
+                                .accessibilityAddTraits(.isButton)
+                                .accessibilityIdentifier("library.card")
+                        }
+                    }
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 220), spacing: 26)], spacing: 30) {
+                        ForEach(documents) { document in
+                            DocumentCard(document: document)
+                                .onTapGesture { app.open(document) }
+                                .contextMenu { menu(for: document) }
+                                .accessibilityAddTraits(.isButton)
+                                .accessibilityIdentifier("library.card")
+                        }
                     }
                 }
-                .padding(.horizontal, 28)
+                Spacer(minLength: 90)
             }
-            .padding(.vertical, 20)
+            .padding(24)
+            .background(
+                RoundedRectangle(cornerRadius: 30, style: .continuous)
+                    .fill(Color(uiColor: .systemBackground).opacity(0.92))
+                    .shadow(color: .black.opacity(0.06), radius: 16, y: 6))
+            .padding(.horizontal, 18)
+            .padding(.vertical, 12)
         }
-        .background(Theme.libraryBackground)
+        .background(LibraryBackdrop())
         .overlay {
-            if documents.isEmpty { emptyState }
+            if documents.isEmpty, folders.isEmpty { emptyState }
         }
         .overlay {
             if let message = library.busyMessage {
@@ -90,7 +163,11 @@ struct LibraryView: View {
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Theme.cornerRadius))
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if !isTrash { floatingButtons }
+        }
         .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, prompt: Text("Search titles"))
         .toolbar { toolbar }
         .fileImporter(
@@ -103,6 +180,24 @@ struct LibraryView: View {
                 Task { await library.importFiles(urls, folderID: folderID) }
             case .failure(let error):
                 library.errorMessage = error.localizedDescription
+            }
+        }
+        .photosPicker(
+            isPresented: Binding(get: { coverPhotoDocument != nil }, set: { if !$0 && pickedCover == nil { coverPhotoDocument = nil } }),
+            selection: $pickedCover, matching: .images)
+        .onChange(of: pickedCover) { _, item in
+            guard let item, let document = coverPhotoDocument, let id = document.documentID else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    do {
+                        try CoverPhotos.save(data, for: id)
+                        library.setPhotoCover(for: document)
+                    } catch {
+                        library.errorMessage = String(localized: "This picture could not be read.")
+                    }
+                }
+                pickedCover = nil
+                coverPhotoDocument = nil
             }
         }
         .namePrompt($prompt)
@@ -140,6 +235,130 @@ struct LibraryView: View {
     }
 
     // MARK: Pieces
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 14) {
+            title
+                .font(.system(size: 34, weight: .heavy, design: .rounded))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+            if !isTrash {
+                Menu {
+                    newNotebookMenu
+                    Button {
+                        prompt = NamePrompt(title: "New Folder", initialText: "") { name in
+                            library.createFolder(name: name, parentID: folderID)
+                        }
+                    } label: {
+                        Label("New Folder", systemImage: "folder.badge.plus")
+                    }
+                    Button {
+                        isImporting = true
+                    } label: {
+                        Label("Import", systemImage: "square.and.arrow.down")
+                    }
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Vivid.blue)
+                }
+                .accessibilityLabel("Add")
+            }
+            Spacer()
+            Menu {
+                Picker("Sort by", selection: $sortRaw) {
+                    Text("Date Modified").tag(LibrarySort.modified.rawValue)
+                    Text("Date Created").tag(LibrarySort.created.rawValue)
+                    Text("Title").tag(LibrarySort.title.rawValue)
+                }
+            } label: {
+                Label {
+                    switch sort {
+                    case .title: Text("Title")
+                    case .created: Text("Date Created")
+                    default: Text("Date Modified")
+                    }
+                } icon: {
+                    Image(systemName: "arrow.up.arrow.down")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.text.opacity(0.8))
+            }
+            .disabled(item == .recents)
+            Button {
+                withAnimation { showsList.toggle() }
+            } label: {
+                Image(systemName: showsList ? "square.grid.2x2" : "list.bullet")
+                    .font(.title3)
+                    .foregroundStyle(Theme.text.opacity(0.8))
+            }
+            .accessibilityLabel(showsList ? Text("Show as Grid") : Text("Show as List"))
+        }
+    }
+
+    @ViewBuilder
+    private var newNotebookMenu: some View {
+        Menu {
+            ForEach(PageTemplate.allCases, id: \.self) { template in
+                Button {
+                    createNotebook(template)
+                } label: {
+                    Label(template.title, systemImage: template.symbol)
+                }
+            }
+        } label: {
+            Label("New Notebook", systemImage: "book.closed")
+        }
+    }
+
+    private var floatingButtons: some View {
+        HStack(spacing: 14) {
+            Button {
+                isImporting = true
+            } label: {
+                Image(systemName: "square.and.arrow.down")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Vivid.blue)
+                    .frame(width: 56, height: 56)
+                    .background(Circle().fill(.regularMaterial))
+                    .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
+            }
+            .accessibilityLabel("Import")
+            .accessibilityIdentifier("library.quickImport")
+            Button(action: quickNote) {
+                Image(systemName: "bolt.fill")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 56, height: 56)
+                    .background(Circle().fill(LinearGradient(colors: [Vivid.purple, Vivid.blue], startPoint: .top, endPoint: .bottom)))
+                    .shadow(color: Vivid.purple.opacity(0.4), radius: 8, y: 4)
+            }
+            .accessibilityLabel("Quick Note")
+            .accessibilityIdentifier("library.quickNote")
+            Menu {
+                newNotebookMenu
+                Button {
+                    prompt = NamePrompt(title: "New Folder", initialText: "") { name in
+                        library.createFolder(name: name, parentID: folderID)
+                    }
+                } label: {
+                    Label("New Folder", systemImage: "folder.badge.plus")
+                }
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 30, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 72, height: 72)
+                    .background(Circle().fill(LinearGradient(colors: [Vivid.blue, Color(red: 0.08, green: 0.35, blue: 0.85)], startPoint: .top, endPoint: .bottom)))
+                    .shadow(color: Vivid.blue.opacity(0.45), radius: 10, y: 5)
+            } primaryAction: {
+                createNotebook(defaultTemplate)
+            }
+            .accessibilityLabel("New Notebook")
+            .accessibilityIdentifier("library.new")
+        }
+        .padding(28)
+    }
 
     @ViewBuilder
     private var emptyState: some View {
@@ -184,36 +403,7 @@ struct LibraryView: View {
             if isTrash {
                 Button("Empty Trash", role: .destructive) { isConfirmingEmptyTrash = true }
                     .disabled(library.trashCount == 0)
-            } else {
-                Menu {
-                    ForEach(PageTemplate.allCases, id: \.self) { template in
-                        Button {
-                            createNotebook(template)
-                        } label: {
-                            Label(template.title, systemImage: template.symbol)
-                        }
-                    }
-                } label: {
-                    Label("New Notebook", systemImage: "plus")
-                }
-
-                Button {
-                    isImporting = true
-                } label: {
-                    Label("Import", systemImage: "square.and.arrow.down")
-                }
             }
-
-            Menu {
-                Picker("Sort by", selection: $sortRaw) {
-                    Text("Date Modified").tag(LibrarySort.modified.rawValue)
-                    Text("Date Created").tag(LibrarySort.created.rawValue)
-                    Text("Title").tag(LibrarySort.title.rawValue)
-                }
-            } label: {
-                Label("Sort by", systemImage: "arrow.up.arrow.down")
-            }
-            .disabled(item == .recents)
         }
     }
 
@@ -265,6 +455,11 @@ struct LibraryView: View {
                 Label("Version History…", systemImage: "clock.arrow.circlepath")
             }
             Menu {
+                Button {
+                    coverPhotoDocument = document
+                } label: {
+                    Label("Choose Photo…", systemImage: "photo")
+                }
                 Button("First Page") { library.setCover(nil, for: document) }
                 ForEach(NotebookCover.allCases) { cover in
                     Button {
@@ -299,10 +494,6 @@ struct LibraryView: View {
         }
     }
 
-    private var showsQuickActions: Bool {
-        search.isEmpty && (item == .all || folderID != nil)
-    }
-
     /// One tap to a fresh notebook with a cheerful cover.
     private func quickNote() {
         guard let row = library.createNotebook(template: defaultTemplate, folderID: folderID) else { return }
@@ -319,15 +510,72 @@ struct LibraryView: View {
     }
 }
 
+/// A folder in the library grid.
+struct FolderCard: View {
+    let folder: FolderNode
+    let count: Int
+    let onOpen: () -> Void
+    let onRename: () -> Void
+    let onColor: (String) -> Void
+
+    var body: some View {
+        Button(action: onOpen) {
+            HStack(spacing: 16) {
+                FolderIcon(color: FolderColors.color(for: folder.id))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: folder.name)
+                        .font(.headline)
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Text("\(count) notes")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.forward")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(16)
+            .background(
+                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .fill(Color(uiColor: .secondarySystemGroupedBackground))
+                    .shadow(color: .black.opacity(0.07), radius: 8, y: 4))
+        }
+        .buttonStyle(PressableStyle())
+        .accessibilityIdentifier("library.folder")
+        .contextMenu {
+            Button(action: onRename) {
+                Label("Rename", systemImage: "pencil")
+            }
+            Menu {
+                ForEach(FolderColors.choices, id: \.raw) { choice in
+                    Button {
+                        onColor(choice.raw)
+                    } label: {
+                        Text(FolderColors.name(choice.raw))
+                    }
+                }
+            } label: {
+                Label("Color", systemImage: "paintpalette")
+            }
+        }
+    }
+}
+
 struct DocumentCard: View {
     let document: DocumentRow
 
     @Environment(AppModel.self) private var app
     @State private var cover: UIImage?
+    @State private var photo: UIImage?
 
     private var coverStyle: NotebookCover? {
         document.coverStyle.flatMap(NotebookCover.init(rawValue:))
     }
+
+    private var hasPhotoCover: Bool { document.coverStyle == CoverPhotos.marker }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -335,6 +583,8 @@ struct DocumentCard: View {
                 if document.isProtected {
                     LockedCoverView()
                         .shadow(color: .black.opacity(0.22), radius: 10, x: 2, y: 8)
+                } else if hasPhotoCover, let photo {
+                    PhotoCoverView(image: photo, title: document.title)
                 } else if let coverStyle {
                     NotebookCoverView(cover: coverStyle, title: document.title)
                         .shadow(color: coverStyle.colors.last?.opacity(0.45) ?? .black.opacity(0.2), radius: 12, x: 2, y: 9)
@@ -344,16 +594,19 @@ struct DocumentCard: View {
             }
             .aspectRatio(0.74, contentMode: .fit)
             .overlay(alignment: .topTrailing) {
-                if document.isFavorite {
-                    Image(systemName: "star.fill")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(Circle().fill(Color.orange.gradient))
-                        .shadow(color: .orange.opacity(0.4), radius: 4, y: 2)
-                        .padding(8)
-                        .accessibilityLabel("Favorite")
+                Button {
+                    app.library.toggleFavorite(document)
+                } label: {
+                    Image(systemName: document.isFavorite ? "star.fill" : "star")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(document.isFavorite ? Vivid.orange : Color.gray.opacity(0.7))
+                        .frame(width: 32, height: 32)
+                        .background(Circle().fill(.white.opacity(0.9)))
+                        .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
                 }
+                .padding(8)
+                .accessibilityLabel(document.isFavorite ? Text("Favorite") : Text("Add to Favorites"))
+                .opacity(document.isTrashed ? 0 : 1)
             }
             .overlay(alignment: .bottomTrailing) {
                 if document.hasPDF, !document.isProtected {
@@ -399,7 +652,11 @@ struct DocumentCard: View {
         .task(id: document.modifiedAt) {
             // A locked notebook's pages are never rendered in the library.
             guard !document.isProtected, let id = document.documentID else { return }
+            if hasPhotoCover { photo = CoverPhotos.image(for: id) }
             cover = await app.thumbnails.cover(for: id, stamp: document.modifiedAt)
+        }
+        .task(id: document.coverStyle) {
+            if hasPhotoCover, let id = document.documentID { photo = CoverPhotos.image(for: id) }
         }
     }
 }
@@ -436,81 +693,77 @@ extension DocumentCard {
     }
 }
 
-/// Big colourful shortcuts at the top of the library.
-struct LibraryQuickActions: View {
-    let onQuickNote: () -> Void
-    let onImport: () -> Void
-    let onStudy: () -> Void
-    let onAtlas: () -> Void
+/// A notebook whose cover is a picture from Photos.
+struct PhotoCoverView: View {
+    let image: UIImage
+    let title: String
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 16) {
-                QuickActionTile(
-                    title: "Quick Note", subtitle: "Start writing now", symbol: "square.and.pencil",
-                    colors: [Color(red: 0.36, green: 0.55, blue: 1.0), Color(red: 0.55, green: 0.36, blue: 0.98)],
-                    action: onQuickNote)
-                    .accessibilityIdentifier("library.quickNote")
-                QuickActionTile(
-                    title: "Import Files", subtitle: "PDFs, pictures, notebooks", symbol: "tray.and.arrow.down.fill",
-                    colors: [Color(red: 1.0, green: 0.62, blue: 0.35), Color(red: 0.98, green: 0.38, blue: 0.48)],
-                    action: onImport)
-                    .accessibilityIdentifier("library.quickImport")
-                QuickActionTile(
-                    title: "Study Tools", subtitle: "Flashcards, calculator, timer", symbol: "graduationcap.fill",
-                    colors: [Color(red: 0.20, green: 0.80, blue: 0.62), Color(red: 0.05, green: 0.58, blue: 0.70)],
-                    action: onStudy)
-                    .accessibilityIdentifier("library.quickStudy")
-                QuickActionTile(
-                    title: "3D Heart", subtitle: "Explore the anatomy atlas", symbol: "heart.fill",
-                    colors: [Color(red: 1.0, green: 0.42, blue: 0.52), Color(red: 0.80, green: 0.18, blue: 0.40)],
-                    action: onAtlas)
-                    .accessibilityIdentifier("library.quickAtlas")
+        GeometryReader { geometry in
+            ZStack(alignment: .bottom) {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .clipped()
+                LinearGradient(colors: [.clear, .black.opacity(0.45)], startPoint: .center, endPoint: .bottom)
+                Text(verbatim: title)
+                    .font(.system(.subheadline, design: .rounded).weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .padding(10)
             }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 8)
+            .overlay(alignment: .leading) {
+                Rectangle().fill(.black.opacity(0.18)).frame(width: geometry.size.width * 0.07)
+            }
+            .clipShape(NotebookShape())
+            .shadow(color: .black.opacity(0.25), radius: 10, x: 2, y: 8)
         }
     }
 }
 
-struct QuickActionTile: View {
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey
-    let symbol: String
-    let colors: [Color]
-    let action: () -> Void
+/// A notebook as a row (list layout).
+struct DocumentListRow: View {
+    let document: DocumentRow
+    @Environment(AppModel.self) private var app
+    @State private var cover: UIImage?
 
     var body: some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(Circle().fill(.white.opacity(0.22)))
-                Spacer(minLength: 0)
-                Text(title)
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(1)
+        HStack(spacing: 14) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8).fill(.white)
+                if let cover, !document.isProtected {
+                    Image(uiImage: cover).resizable().scaledToFit()
+                } else {
+                    Image(systemName: document.isProtected ? "lock.fill" : "note.text").foregroundStyle(Vivid.blue)
+                }
             }
-            .padding(16)
-            .frame(width: 200, height: 130, alignment: .leading)
-            .background(
-                ZStack(alignment: .topTrailing) {
-                    LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                    Circle()
-                        .fill(.white.opacity(0.12))
-                        .frame(width: 120, height: 120)
-                        .offset(x: 40, y: -40)
-                })
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .shadow(color: (colors.last ?? .black).opacity(0.35), radius: 12, y: 7)
+            .frame(width: 48, height: 64)
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: document.title).font(.headline).foregroundStyle(Theme.text).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(document.modifiedAt, format: .dateTime.day().month().year())
+                    Text(verbatim: "·")
+                    Text("\(document.pageCount) pages").foregroundStyle(Vivid.blue)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if document.isFavorite {
+                Image(systemName: "star.fill").foregroundStyle(Vivid.orange)
+            }
         }
-        .buttonStyle(PressableStyle())
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .task(id: document.modifiedAt) {
+            guard !document.isProtected, let id = document.documentID else { return }
+            cover = await app.thumbnails.cover(for: id, stamp: document.modifiedAt)
+        }
     }
 }
 

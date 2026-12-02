@@ -1,34 +1,65 @@
 import SwiftUI
 
+/// Light, dark or the system's appearance (Settings and the sidebar switch).
+enum AppearanceChoice: String, CaseIterable, Identifiable {
+    case system
+    case light
+    case dark
+
+    static let storageKey = "appearance"
+
+    var id: String { rawValue }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .system: return "Automatic"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var app
     @AppStorage(WhatsNewView.seenKey) private var whatsNewSeen = 0
+    @AppStorage(AppearanceChoice.storageKey) private var appearanceRaw = AppearanceChoice.system.rawValue
     @State private var showsWhatsNew = false
 
     var body: some View {
         @Bindable var app = app
-        if let documentID = app.openDocumentID {
-            EditorHost(documentID: documentID)
-                .id(documentID)
-        } else {
-            NavigationSplitView {
-                SidebarView(selection: $app.sidebarSelection)
-            } detail: {
-                NavigationStack {
-                    detail(for: app.sidebarSelection ?? .all)
+        Group {
+            if let documentID = app.openDocumentID {
+                EditorHost(documentID: documentID)
+                    .id(documentID)
+            } else {
+                NavigationSplitView {
+                    SidebarView(selection: $app.sidebarSelection)
+                } detail: {
+                    NavigationStack {
+                        detail(for: app.sidebarSelection ?? .all)
+                    }
+                    .id(app.sidebarSelection)
                 }
-                .id(app.sidebarSelection)
-            }
-            .sheet(isPresented: $showsWhatsNew) {
-                WhatsNewView()
-            }
-            .onAppear {
-                if whatsNewSeen < WhatsNewView.contentVersion {
-                    whatsNewSeen = WhatsNewView.contentVersion
-                    showsWhatsNew = true
+                .sheet(isPresented: $showsWhatsNew) {
+                    WhatsNewView()
+                }
+                .onAppear {
+                    if whatsNewSeen < WhatsNewView.contentVersion {
+                        whatsNewSeen = WhatsNewView.contentVersion
+                        showsWhatsNew = true
+                    }
                 }
             }
         }
+        .preferredColorScheme((AppearanceChoice(rawValue: appearanceRaw) ?? .system).colorScheme)
     }
 
     @ViewBuilder
@@ -36,16 +67,6 @@ struct RootView: View {
         switch item {
         case .search:
             SearchView()
-        case .study:
-            StudyHomeView()
-        case .atlas:
-            HeartAtlasView()
-        case .community:
-            PlannedAreaView(
-                title: "Community",
-                symbol: "person.2",
-                milestone: "E",
-                summary: "Opt-in sharing stays disabled until reporting, blocking and moderation services exist.")
         case .settings:
             SettingsView()
         default:
@@ -57,49 +78,59 @@ struct RootView: View {
 struct SidebarView: View {
     @Environment(AppModel.self) private var app
     @Binding var selection: SidebarItem?
+    @AppStorage(AppearanceChoice.storageKey) private var appearanceRaw = AppearanceChoice.system.rawValue
     @State private var prompt: NamePrompt?
     @State private var folderPendingDeletion: FolderNode?
 
     var body: some View {
         List(selection: $selection) {
-            Section("Library") {
-                Label { Text("All Notes") } icon: { IconBadge(symbol: "square.grid.2x2.fill", color: .blue) }
+            Section {
+                row("Home", symbol: "house.fill", color: Vivid.blue)
                     .tag(SidebarItem.all)
-                Label { Text("Search") } icon: { IconBadge(symbol: "magnifyingglass", color: .indigo) }
+                row("Search", symbol: "magnifyingglass", color: Vivid.indigo)
                     .tag(SidebarItem.search)
                     .accessibilityIdentifier("sidebar.search")
-                Label { Text("Recents") } icon: { IconBadge(symbol: "clock.fill", color: .teal) }
-                    .tag(SidebarItem.recents)
-                Label { Text("Favorites") } icon: { IconBadge(symbol: "star.fill", color: .orange) }
+                row("Favorites", symbol: "star.fill", color: Vivid.orange)
                     .tag(SidebarItem.favorites)
-                Label { Text("Trash") } icon: { IconBadge(symbol: "trash.fill", color: .gray) }
+                row("Recents", symbol: "clock.fill", color: Vivid.teal)
+                    .tag(SidebarItem.recents)
+                row("Trash", symbol: "trash.fill", color: Color(white: 0.55))
                     .badge(app.library.trashCount)
                     .tag(SidebarItem.trash)
+            } header: {
+                AppLogo()
+                    .padding(.bottom, 10)
+                    .textCase(nil)
             }
 
             Section("Folders") {
                 OutlineGroup(app.library.folderTree, children: \.children) { node in
-                    Label { Text(verbatim: node.name) } icon: { IconBadge(symbol: "folder.fill", color: .cyan) }
-                        .tag(SidebarItem.folder(node.id))
-                        .contextMenu {
-                            Button {
-                                promptNewFolder(parentID: node.id)
-                            } label: {
-                                Label("New Subfolder", systemImage: "folder.badge.plus")
-                            }
-                            Button {
-                                prompt = NamePrompt(title: "Rename Folder", initialText: node.name) { name in
-                                    app.library.renameFolder(id: node.id, to: name)
-                                }
-                            } label: {
-                                Label("Rename", systemImage: "pencil")
-                            }
-                            Button(role: .destructive) {
-                                folderPendingDeletion = node
-                            } label: {
-                                Label("Delete Folder", systemImage: "trash")
-                            }
+                    Label {
+                        Text(verbatim: node.name)
+                    } icon: {
+                        Image(systemName: "folder.fill")
+                            .foregroundStyle(FolderColors.color(for: node.id).gradient)
+                    }
+                    .tag(SidebarItem.folder(node.id))
+                    .contextMenu {
+                        Button {
+                            promptNewFolder(parentID: node.id)
+                        } label: {
+                            Label("New Subfolder", systemImage: "folder.badge.plus")
                         }
+                        Button {
+                            prompt = NamePrompt(title: "Rename Folder", initialText: node.name) { name in
+                                app.library.renameFolder(id: node.id, to: name)
+                            }
+                        } label: {
+                            Label("Rename", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            folderPendingDeletion = node
+                        } label: {
+                            Label("Delete Folder", systemImage: "trash")
+                        }
+                    }
                 }
                 Button {
                     promptNewFolder(parentID: nil)
@@ -114,26 +145,31 @@ struct SidebarView: View {
                         Label {
                             Text(verbatim: tag)
                         } icon: {
-                            IconBadge(symbol: "number", color: .pink)
+                            Image(systemName: "number").foregroundStyle(Vivid.pink)
                         }
                         .tag(SidebarItem.tag(tag))
                     }
                 }
             }
 
-            Section("Workspace") {
-                Label { Text("Study") } icon: { IconBadge(symbol: "graduationcap.fill", color: .green) }
-                    .tag(SidebarItem.study)
-                    .accessibilityIdentifier("sidebar.study")
-                Label { Text("Atlas") } icon: { IconBadge(symbol: "heart.fill", color: .red) }
-                    .tag(SidebarItem.atlas)
-                Label { Text("Community") } icon: { IconBadge(symbol: "person.2.fill", color: .purple) }
-                    .tag(SidebarItem.community)
-                Label { Text("Settings") } icon: { IconBadge(symbol: "gearshape.fill", color: .gray) }
+            Section {
+                row("Settings", symbol: "gearshape.fill", color: Color(white: 0.5))
                     .tag(SidebarItem.settings)
+                Toggle(isOn: Binding(
+                    get: { appearanceRaw == AppearanceChoice.dark.rawValue },
+                    set: { appearanceRaw = ($0 ? AppearanceChoice.dark : AppearanceChoice.light).rawValue })) {
+                    Label {
+                        Text("Dark Mode")
+                    } icon: {
+                        Image(systemName: "moon.fill").foregroundStyle(Vivid.indigo)
+                    }
+                }
+                .accessibilityIdentifier("sidebar.darkMode")
             }
         }
+        .listStyle(.sidebar)
         .navigationTitle(Text(verbatim: AppConfig.displayName))
+        .toolbar(.hidden, for: .navigationBar)
         .namePrompt($prompt)
         .confirmationDialog(
             "Delete this folder?",
@@ -152,10 +188,43 @@ struct SidebarView: View {
         }
     }
 
+    private func row(_ title: LocalizedStringKey, symbol: String, color: Color) -> some View {
+        Label {
+            Text(title).font(.body.weight(.medium))
+        } icon: {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(color.gradient)
+        }
+    }
+
     private func promptNewFolder(parentID: String?) {
         prompt = NamePrompt(title: "New Folder", initialText: "") { name in
             app.library.createFolder(name: name, parentID: parentID)
         }
+    }
+}
+
+/// The app's name with a pen mark, at the top of the sidebar.
+struct AppLogo: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(LinearGradient(colors: [Vivid.blue, Vivid.purple], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Image(systemName: "pencil.and.scribble")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(.white)
+            }
+            .frame(width: 42, height: 42)
+            .shadow(color: Vivid.blue.opacity(0.35), radius: 6, y: 3)
+            Text(verbatim: AppConfig.displayName)
+                .font(.system(size: 26, weight: .heavy, design: .rounded))
+                .foregroundStyle(LinearGradient(colors: [Vivid.blue, Vivid.purple], startPoint: .leading, endPoint: .trailing))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(.top, 8)
     }
 }
 
