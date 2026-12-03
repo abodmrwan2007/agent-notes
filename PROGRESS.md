@@ -35,7 +35,12 @@ artwork and code; CollaNote's assets and brand were not copied.
   colours, notes with covers and a star, photo covers, floating new/quick-note/import buttons,
   library backgrounds and appearance in Settings.
 - Hidden, code kept: AI assistant, atlas, study home, community. Their UI tests were removed.
-Status: see the CI result below. Not seen on a device yet.
+Status: CI run 47091655616 built the app; 13 of 14 UI tests passed (test5 failed once on a submenu
+timing; it passed in run 47069698084). Screenshots checked: pen popover, pens drawn (rainbow, dashed,
+neon, double-line), rulers, calculator, translate bubble, library. Known: the simulator stops at
+iPadOS's language download prompt, so UI tests use `-uiTestNoTranslation`; in-place translation itself
+is not verified. The Dark Mode switch was not flipped by the test tap (row tapped, not the switch);
+check on device. Not seen on a device yet.
 
 ## One tool bar, more pens, rulers, Circle to Translate (2026-11-22) — `playground-15`
 
