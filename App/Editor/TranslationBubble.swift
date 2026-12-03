@@ -132,6 +132,10 @@ struct TranslationBubble: View {
     }
 
     static var canTranslateInPlace: Bool {
+        #if DEBUG
+        // UI tests: the simulator would stop at iPadOS's language download prompt.
+        if ProcessInfo.processInfo.arguments.contains("-uiTestNoTranslation") { return false }
+        #endif
         #if canImport(Translation)
         if #available(iOS 18.0, *) { return true }
         #endif
@@ -162,7 +166,7 @@ private struct LiveTranslation: ViewModifier {
 
     func body(content: Content) -> some View {
         #if canImport(Translation)
-        if #available(iOS 18.0, *) {
+        if #available(iOS 18.0, *), TranslationBubble.canTranslateInPlace {
             content.modifier(SessionTranslation(text: text, from: from, to: to, onResult: onResult, onFailure: onFailure))
         } else {
             content

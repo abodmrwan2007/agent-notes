@@ -388,7 +388,7 @@ final class SmokeTests: XCTestCase {
 
     func test6_pdfSearchTranslateAndSelection() {
         continueAfterFailure = true
-        let app = launch(language: "en", extraArguments: ["-uiTestSeedPDF"])
+        let app = launch(language: "en", extraArguments: ["-uiTestSeedPDF", "-uiTestNoTranslation"])
         tap(app, "sidebar.search", timeout: 15)
 
         search(app, "mitral valve")
