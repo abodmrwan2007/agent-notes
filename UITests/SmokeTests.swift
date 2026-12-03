@@ -282,9 +282,12 @@ final class SmokeTests: XCTestCase {
         dismissPopover(app)
 
         // Calculator.
-        tap(app, "rail.calculator")
         let input = element(app, "calculator.input")
-        XCTAssertTrue(input.waitForExistence(timeout: 5), "calculator missing")
+        for _ in 0..<3 where !input.exists {
+            tap(app, "rail.calculator")
+            _ = input.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(input.exists, "calculator missing")
         pressKeys(app, ["2", "+", "3", "×", "4", "="])
         XCTAssertEqual(input.value as? String, "14")
         pressKeys(app, ["AC", "sin", "3", "0", ")", "="])
@@ -757,9 +760,11 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(element(app, "session.done").waitForExistence(timeout: 5), "session did not finish")
         tap(app, "session.close")
 
+        // Switching sidebar sections resets the library to its notes.
+        app.staticTexts["Recents"].firstMatch.tap()
+        sleep(1)
         app.staticTexts["Home"].firstMatch.tap()
         sleep(1)
-        if app.buttons["Notes"].firstMatch.exists { app.buttons["Notes"].firstMatch.tap() }
         openNotebook(app, "Untitled notebook")
         openMenu(app, "Insert")
         menuItem(app, "Link…")

@@ -56,7 +56,6 @@ struct CalculatorPanel: View {
         .shadow(color: .black.opacity(0.3), radius: 20, y: 10)
         .offset(x: offset.width + dragging.width, y: offset.height + dragging.height)
         .environment(\.layoutDirection, .leftToRight)
-        .accessibilityIdentifier("calculator.panel")
     }
 
     private func tab(_ title: LocalizedStringKey, isOn: Bool, action: @escaping () -> Void) -> some View {
