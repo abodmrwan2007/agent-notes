@@ -12,7 +12,8 @@ import UIKit
 /// the refined stroke as a whole.
 enum InkRefiner {
     static var snapsShapes: Bool {
-        UserDefaults.standard.object(forKey: SettingsKey.snapShapesOnHold) as? Bool ?? true
+        let defaults = UserDefaults.standard
+        return defaults.object(forKey: SettingsKey.snapShapesOnHold) == nil ? true : defaults.bool(forKey: SettingsKey.snapShapesOnHold)
     }
 
     static var scribbleErases: Bool {
@@ -55,11 +56,10 @@ enum InkRefiner {
             InkSample(x: Double($0.location.x), y: Double($0.location.y), time: $0.timeOffset)
         }
 
+        // Shapes are corrected while the pen is still down (see "Live ink" in
+        // EditorCanvasController); a lifted stroke stays as drawn apart from smoothing.
         var refined: PKStroke?
-        if snapsShapes, let held = InkGeometry.strokeEndingInHold(samples),
-           let shape = InkGeometry.recognizeShape(held.map(\.location)) {
-            refined = makeStroke(like: stroke, points: points, outline: shape.outline())
-        } else if smoothingStrength > 0.01, points.count > 4 {
+        if smoothingStrength > 0.01, points.count > 4 {
             let smoothed = InkGeometry.smooth(samples.map(\.location), strength: smoothingStrength)
             let newPoints = zip(points, smoothed).map { original, location in
                 PKStrokePoint(

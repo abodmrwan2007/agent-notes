@@ -36,7 +36,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
 
     var allowsFingerDrawing = false {
         didSet {
-            touchObserver.fingerWrites = allowsFingerDrawing
+            liveRecognizer.acceptsFinger = allowsFingerDrawing
             guard oldValue != allowsFingerDrawing else { return }
             applyDrawingPolicy()
         }
@@ -79,7 +79,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         hoverRing.isHidden = true
         view.layer.addSublayer(hoverRing)
         view.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(handleHover)))
-        view.addGestureRecognizer(touchObserver)
+        setUpLiveInk()
         view.addSubview(pageProbe)
 
         let center = NotificationCenter.default
@@ -119,7 +119,8 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
 
     func apply(tool: PKTool) {
         currentTool = tool
-        touchObserver.isWritingTool = tool is PKInkingTool && model.tool.kind != .laser
+        cancelLiveSession()
+        applyInkOwnership()
         for pageView in pageViews {
             pageView.canvas?.tool = tool
         }
@@ -144,6 +145,8 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         applyDrawingPolicy()
         applyRuler()
         guideView?.isHidden = mode != .ink
+        cancelLiveSession()
+        applyInkOwnership()
     }
 
     /// Shows the chosen drawing guide (ruler, circle, set square or protractor).
@@ -194,7 +197,38 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         pageProbe.frame = pageView.convert(pageView.bounds, to: view)
     }
 
-    private let touchObserver = TouchSpeedObserver(target: nil, action: nil)
+    // MARK: Live ink state (see the extension at the end of this file)
+
+    private let liveRecognizer = LiveInkRecognizer(target: nil, action: nil)
+    private var liveSession: LiveInkSession?
+    /// Shows the ink of the active stroke when this app draws it (effect pens, corrected shapes).
+    private lazy var previewCanvas: PKCanvasView = {
+        let canvas = PKCanvasView()
+        canvas.backgroundColor = .clear
+        canvas.isOpaque = false
+        canvas.overrideUserInterfaceStyle = .light
+        canvas.isScrollEnabled = false
+        canvas.isUserInteractionEnabled = false
+        canvas.drawingGestureRecognizer.isEnabled = false
+        canvas.contentInsetAdjustmentBehavior = .never
+        return canvas
+    }()
+    /// The page canvas that received the strokes; the preview is cleared once it has drawn them.
+    private weak var handoffCanvas: PKCanvasView?
+    private var defaultPanTouchTypes: [NSNumber] = []
+    /// A PencilKit stroke cancelled for a shape correction, if PencilKit still delivers it.
+    private var suppressedStrokeDeadline: Date?
+    #if DEBUG
+    /// For UI tests: what the last stroke did ("effect neon strokes 4 live 31 match yes …").
+    private let inkProbe: UIView = {
+        let probe = UIView(frame: CGRect(x: 0, y: 0, width: 2, height: 2))
+        probe.isUserInteractionEnabled = false
+        probe.isAccessibilityElement = true
+        probe.accessibilityIdentifier = "editor.inkProbe"
+        probe.accessibilityLabel = "none"
+        return probe
+    }()
+    #endif
 
     /// The ruler is shown on the current page only (each page has its own canvas).
     private func applyRuler() {
@@ -447,6 +481,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
             drawing: drawing, isEditable: isEditable, objectsView: objectsView, interaction: interaction,
             tool: currentTool, policy: drawingPolicy, delegate: self)
 
+        applyInkOwnership()
         pageView.onListenTap = { [weak self] date in
             self?.model.playAudio(writtenAt: date)
         }
@@ -568,10 +603,31 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         }
     }
 
+    func canvasViewDidFinishRendering(_ canvasView: PKCanvasView) {
+        // The page now shows the strokes the preview was showing: remove the preview in the same
+        // frame, so nothing blinks or doubles.
+        if canvasView === handoffCanvas { clearPreview() }
+    }
+
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         guard let pageView = canvasView.superview as? PageView, !pageView.isApplyingDrawing else { return }
         pageView.hasSessionEdits = true
         let drawing = canvasView.drawing
+
+        // PencilKit's own stroke was cancelled for a shape correction; if it is delivered anyway,
+        // drop it (the corrected shape is saved instead).
+        if let deadline = suppressedStrokeDeadline, Date() < deadline,
+           drawing.strokes.count == pageView.strokeCount + 1 {
+            suppressedStrokeDeadline = nil
+            var without = drawing
+            without.strokes.removeLast()
+            let restored = without
+            DispatchQueue.main.async { [weak pageView] in
+                guard let pageView, pageView.canvas === canvasView else { return }
+                pageView.replaceDrawing(restored)
+            }
+            return
+        }
 
         // Exactly one new stroke drawn with a pen, pencil or highlighter: erase, snap or smooth.
         let addedOneStroke = drawing.strokes.count == pageView.strokeCount + 1
@@ -675,5 +731,240 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         }
         model.inkChanged(pageID: pageView.pageID, drawing: drawing)
         undoStateChanged()
+    }
+}
+
+// MARK: - Live ink
+
+/// One stroke, from touch-down to lift:
+/// 1. `liveBegin`: the brush is fixed (`BrushSpec`); pens with an effect are drawn by this app
+///    in `previewCanvas` (PencilKit's drawing gesture is off for them), other pens by PencilKit.
+/// 2. `liveMove`: samples are added (coalesced, with pressure and tilt). Only the active stroke is
+///    re-built; nothing is saved while the pen moves. Each time the pen comes to rest, a 1-second
+///    timer starts; moving more than `restTolerance` restarts it.
+/// 3. `holdTimerFired` (pen still down): if the stroke is a clear shape, the corrected shape is
+///    shown at once. PencilKit's stroke is cancelled and this app owns the ink from then on.
+///    Moving away again returns to the hand-drawn stroke.
+/// 4. `liveEnd`: the ink shown is saved as ordinary PencilKit strokes in one undoable step; the
+///    preview is removed when the page has rendered them.
+extension EditorCanvasController {
+    private func setUpLiveInk() {
+        defaultPanTouchTypes = scrollView.panGestureRecognizer.allowedTouchTypes
+        liveRecognizer.onBegin = { [weak self] touch, event in self?.liveBegin(touch, event) }
+        liveRecognizer.onMove = { [weak self] touch, event in self?.liveMove(touch, event) }
+        liveRecognizer.onEnd = { [weak self] touch, event in self?.liveEnd(touch, event) }
+        liveRecognizer.onCancel = { [weak self] in self?.cancelLiveSession() }
+        view.addGestureRecognizer(liveRecognizer)
+        #if DEBUG
+        view.addSubview(inkProbe)
+        #endif
+    }
+
+    /// True when this app, not PencilKit, draws the current pen (pens with an effect).
+    private var engineOwnsInk: Bool {
+        guard interaction == .ink, !model.isReadingMode,
+              [.pen, .highlighter].contains(model.tool.kind),
+              let style = model.tool.style else { return false }
+        return style.effect != .none
+    }
+
+    /// One owner for the visible ink: PencilKit's drawing gesture is off while an effect pen is
+    /// chosen, and the Pencil then cannot scroll the page (fingers still scroll and zoom).
+    private func applyInkOwnership() {
+        let engine = engineOwnsInk
+        for pageView in pageViews {
+            pageView.canvas?.drawingGestureRecognizer.isEnabled = !engine
+        }
+        scrollView.panGestureRecognizer.allowedTouchTypes = engine
+            ? [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+            : defaultPanTouchTypes
+    }
+
+    private var writesWithCurrentTool: Bool {
+        interaction == .ink && !model.isReadingMode && BrushSpec.current(model.tool) != nil
+    }
+
+    private func liveBegin(_ touch: UITouch, _ event: UIEvent) {
+        cancelLiveSession()
+        guard writesWithCurrentTool, let spec = BrushSpec.current(model.tool) else { return }
+        let point = touch.location(in: contentView)
+        guard let pageView = pageViews.first(where: { $0.frame.contains(point) }),
+              let canvas = pageView.canvas, canvas.isUserInteractionEnabled else { return }
+        let screenPoint = touch.location(in: view)
+        let session = LiveInkSession(
+            pageView: pageView, canvas: canvas, spec: spec,
+            owner: engineOwnsInk ? .engine : .pencilKit, screenPoint: screenPoint, time: touch.timestamp)
+        session.samples.append(LiveSample(touch: touch, in: canvas))
+        liveSession = session
+        if session.owner == .engine { showPreview(for: session) }
+        restartHoldTimer(session)
+    }
+
+    private func liveMove(_ touch: UITouch, _ event: UIEvent) {
+        guard let session = liveSession, let canvas = session.canvas else { return }
+        for sample in event.coalescedTouches(for: touch) ?? [touch] {
+            session.samples.append(LiveSample(touch: sample, in: canvas))
+        }
+        let screenPoint = touch.location(in: view)
+
+        // Writing sound follows the speed of the pen.
+        let elapsed = max(touch.timestamp - session.lastTime, 0.001)
+        let speed = hypot(screenPoint.x - session.lastScreenPoint.x, screenPoint.y - session.lastScreenPoint.y) / CGFloat(elapsed)
+        session.lastScreenPoint = screenPoint
+        session.lastTime = touch.timestamp
+        WritingSound.shared.update(speed: speed)
+
+        if session.shape != nil {
+            // Moving clearly away from the corrected shape goes back to the hand-drawn stroke.
+            if hypot(screenPoint.x - session.shapePoint.x, screenPoint.y - session.shapePoint.y) > LiveInkTiming.leaveShapeDistance {
+                session.shape = nil
+                session.restPoint = screenPoint
+                restartHoldTimer(session)
+            }
+        } else if hypot(screenPoint.x - session.restPoint.x, screenPoint.y - session.restPoint.y) > LiveInkTiming.restTolerance {
+            session.restPoint = screenPoint
+            restartHoldTimer(session)
+        }
+        if session.owner == .engine { showPreview(for: session) }
+    }
+
+    private func liveEnd(_ touch: UITouch, _ event: UIEvent) {
+        WritingSound.shared.penLifted()
+        guard let session = liveSession, let canvas = session.canvas else { return }
+        session.holdTimer?.invalidate()
+        liveSession = nil
+        // Keep the last point of the stroke.
+        if let last = session.samples.last?.location, touch.location(in: canvas) != last {
+            session.samples.append(LiveSample(touch: touch, in: canvas))
+        }
+        guard session.owner == .engine, let pageView = session.pageView else {
+            recordProbe("pencilkit freehand")
+            return
+        }
+        // Show exactly what will be saved, then save it.
+        showPreview(for: session)
+        let strokes = session.previewStrokes
+        commitLiveStrokes(strokes, on: pageView)
+        let rebuilt = session.inkStrokes
+        let match = strokes.count == rebuilt.count
+            && zip(strokes, rebuilt).allSatisfy { $0.renderBounds == $1.renderBounds }
+        if let shape = session.shape {
+            recordProbe("shape \(shape.name) shownWhileDown \(session.shapeShownWhileDown ? "yes" : "no") strokes \(strokes.count)")
+        } else {
+            let kind = session.spec.effect == .none ? "freehand" : "effect \(session.spec.style.rawValue)"
+            recordProbe("\(kind) strokes \(strokes.count) live \(session.previewUpdates) match \(match ? "yes" : "no")")
+        }
+    }
+
+    /// Ends the current stroke without leaving ink (touch cancelled, tool or page changed).
+    private func cancelLiveSession() {
+        guard let session = liveSession else { return }
+        session.holdTimer?.invalidate()
+        liveSession = nil
+        WritingSound.shared.penLifted()
+        if session.owner == .engine { clearPreview() }
+    }
+
+    // MARK: Hold to correct the shape
+
+    private func restartHoldTimer(_ session: LiveInkSession) {
+        session.holdTimer?.invalidate()
+        guard InkRefiner.snapsShapes else { return }
+        let id = session.id
+        let timer = Timer(timeInterval: LiveInkTiming.holdDuration, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.holdTimerFired(sessionID: id) }
+        }
+        // Common modes: the timer fires while touches are being tracked, with no new pen events.
+        RunLoop.main.add(timer, forMode: .common)
+        session.holdTimer = timer
+    }
+
+    private func holdTimerFired(sessionID: UUID) {
+        guard let session = liveSession, session.id == sessionID, session.shape == nil,
+              InkRefiner.snapsShapes, session.spec.effect != .straight else { return }
+        let points = session.samples.map { PagePoint(x: Double($0.location.x), y: Double($0.location.y)) }
+        guard let shape = InkGeometry.recognizeShape(points, minimumSize: LiveInkTiming.minimumShapeSize) else { return }
+        if session.owner == .pencilKit, let canvas = session.canvas {
+            // Take the stroke over from PencilKit: cancelling its gesture removes its live stroke.
+            suppressedStrokeDeadline = Date().addingTimeInterval(1)
+            canvas.drawingGestureRecognizer.isEnabled = false
+            canvas.drawingGestureRecognizer.isEnabled = !engineOwnsInk
+            session.owner = .engine
+        }
+        session.shape = shape
+        session.shapePoint = session.lastScreenPoint
+        session.shapeShownWhileDown = true
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        showPreview(for: session)
+    }
+
+    // MARK: Preview and saving
+
+    private func showPreview(for session: LiveInkSession) {
+        guard let pageView = session.pageView, let canvas = session.canvas else { return }
+        if previewCanvas.superview !== pageView {
+            previewCanvas.removeFromSuperview()
+            pageView.insertSubview(previewCanvas, aboveSubview: canvas)
+        }
+        previewCanvas.frame = pageView.bounds
+        previewCanvas.contentSize = pageView.bounds.size
+        handoffCanvas = nil
+        let strokes = session.inkStrokes
+        session.previewStrokes = strokes
+        session.previewUpdates += 1
+        previewCanvas.drawing = PKDrawing(strokes: strokes)
+    }
+
+    private func clearPreview() {
+        handoffCanvas = nil
+        previewCanvas.drawing = PKDrawing()
+        previewCanvas.removeFromSuperview()
+    }
+
+    /// Adds strokes to a page as one undoable step and hands the preview over to the page.
+    private func commitLiveStrokes(_ strokes: [PKStroke], on pageView: PageView) {
+        guard let canvas = pageView.canvas, !strokes.isEmpty else {
+            clearPreview()
+            return
+        }
+        let before = canvas.drawing
+        var after = before
+        after.strokes.append(contentsOf: strokes)
+        pageView.hasSessionEdits = true
+        handoffCanvas = canvas
+        setPageDrawing(after, pageID: pageView.pageID, undoTo: before)
+        // In case the page reports nothing (for example when it is scrolled away).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self, weak canvas] in
+            guard let self, canvas != nil, self.handoffCanvas === canvas else { return }
+            self.clearPreview()
+        }
+    }
+
+    /// Sets a page's ink, saves it (debounced) and registers the opposite change for Undo/Redo.
+    private func setPageDrawing(_ drawing: PKDrawing, pageID: UUID, undoTo previous: PKDrawing) {
+        if let pageView = pageViews.first(where: { $0.pageID == pageID }), pageView.canvas != nil {
+            pageView.replaceDrawing(drawing)
+        }
+        model.inkChanged(pageID: pageID, drawing: drawing)
+        editorUndoManager.registerUndo(withTarget: self) { target in
+            MainActor.assumeIsolated {
+                target.clearPreview()
+                target.setPageDrawing(previous, pageID: pageID, undoTo: drawing)
+            }
+        }
+        undoStateChanged()
+    }
+
+    private func recordProbe(_ text: String) {
+        #if DEBUG
+        let strokes = liveSessionPageStrokeCount
+        inkProbe.accessibilityLabel = text + " page \(strokes)"
+        #endif
+    }
+
+    private var liveSessionPageStrokeCount: Int {
+        pageViews.indices.contains(model.currentPageIndex)
+            ? pageViews[model.currentPageIndex].canvas?.drawing.strokes.count ?? 0
+            : 0
     }
 }

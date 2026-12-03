@@ -18,6 +18,18 @@ public enum RecognizedShape: Equatable, Sendable {
     case ellipse(center: PagePoint, radiusX: Double, radiusY: Double)
     /// Axis-aligned.
     case rectangle(PageRect)
+    /// Three corners in drawing order.
+    case triangle(PagePoint, PagePoint, PagePoint)
+
+    /// A short name for logs and tests ("line", "circle", "ellipse", "rectangle", "triangle").
+    public var name: String {
+        switch self {
+        case .line: return "line"
+        case .ellipse(_, let rx, let ry): return abs(rx - ry) < 0.5 ? "circle" : "ellipse"
+        case .rectangle: return "rectangle"
+        case .triangle: return "triangle"
+        }
+    }
 
     /// Points along the shape, in drawing order, for building a new stroke. Corners of a
     /// rectangle are repeated so a smoothing stroke renderer keeps them sharp.
@@ -35,22 +47,27 @@ public enum RecognizedShape: Equatable, Sendable {
                 return PagePoint(x: center.x + rx * cos(angle), y: center.y + ry * sin(angle))
             }
         case .rectangle(let rect):
-            let corners = [
+            return Self.polygon([
                 PagePoint(x: rect.x, y: rect.y), PagePoint(x: rect.maxX, y: rect.y),
-                PagePoint(x: rect.maxX, y: rect.maxY), PagePoint(x: rect.x, y: rect.maxY),
-                PagePoint(x: rect.x, y: rect.y)
-            ]
-            var points: [PagePoint] = []
-            for (a, b) in zip(corners, corners.dropFirst()) {
-                points += [a, a]
-                for step in 1..<pointsPerSide {
-                    let t = Double(step) / Double(pointsPerSide)
-                    points.append(PagePoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
-                }
-            }
-            points += [corners[4], corners[4], corners[4]]
-            return points
+                PagePoint(x: rect.maxX, y: rect.maxY), PagePoint(x: rect.x, y: rect.maxY)
+            ], pointsPerSide: pointsPerSide)
+        case .triangle(let a, let b, let c):
+            return Self.polygon([a, b, c], pointsPerSide: pointsPerSide)
         }
+    }
+
+    private static func polygon(_ corners: [PagePoint], pointsPerSide: Int) -> [PagePoint] {
+        let closed = corners + [corners[0]]
+        var points: [PagePoint] = []
+        for (a, b) in zip(closed, closed.dropFirst()) {
+            points += [a, a]
+            for step in 1..<pointsPerSide {
+                let t = Double(step) / Double(pointsPerSide)
+                points.append(PagePoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t))
+            }
+        }
+        points += [closed[0], closed[0], closed[0]]
+        return points
     }
 }
 
@@ -77,16 +94,17 @@ public enum InkGeometry {
 
     // MARK: Shape recognition
 
-    /// Recognizes a straight line, an ellipse/circle, or a rectangle. Returns nil when the stroke
-    /// is none of these (handwriting must never be turned into a shape by accident).
-    public static func recognizeShape(_ points: [PagePoint]) -> RecognizedShape? {
+    /// Recognizes a straight line, an ellipse/circle, a rectangle or a triangle. Returns nil when
+    /// the stroke is none of these (handwriting must never be turned into a shape by accident).
+    /// `minimumSize` (points) rejects small marks such as dots and letters.
+    public static func recognizeShape(_ points: [PagePoint], minimumSize: Double = 12) -> RecognizedShape? {
         guard points.count >= 2, let first = points.first, let last = points.last else { return nil }
         let length = pathLength(points)
-        guard length >= 12 else { return nil }
+        guard length >= minimumSize else { return nil }
 
         // Line: every point lies close to the segment between the ends.
         let chord = distance(first, last)
-        if chord >= 12, chord / length > 0.92 {
+        if chord >= minimumSize, chord / length > 0.92 {
             let deviation = points.map { distanceFromSegment($0, first, last) }.max() ?? 0
             if deviation <= max(4, chord * 0.06) {
                 return .line(from: first, to: last)
@@ -100,7 +118,7 @@ public enum InkGeometry {
         guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return nil }
         let width = maxX - minX
         let height = maxY - minY
-        guard width >= 12, height >= 12 else { return nil }
+        guard max(width, height) >= minimumSize, min(width, height) >= 12 else { return nil }
         // One loop only: an ellipse's perimeter is between 2(w+h)·0.78 and 2(w+h).
         guard length <= 2 * (width + height) * 1.35 else { return nil }
 
@@ -128,6 +146,10 @@ public enum InkGeometry {
         if reachesCorners, edgeError < 0.07, edgeError < ellipseError {
             return .rectangle(PageRect(x: minX, y: minY, width: width, height: height))
         }
+        if let triangle = triangleFit(points, small: small, boxArea: width * height),
+           triangle.error < 0.06, triangle.error < ellipseError * 0.6 {
+            return .triangle(triangle.a, triangle.b, triangle.c)
+        }
         if ellipseError < 0.13 {
             // Nearly round: make it a true circle.
             let ratio = rx / ry
@@ -138,6 +160,29 @@ public enum InkGeometry {
             return .ellipse(center: center, radiusX: rx, radiusY: ry)
         }
         return nil
+    }
+
+    /// The best triangle through three far-apart points of the stroke, and how far (as a fraction
+    /// of the shape's short side) the stroke strays from its sides on average.
+    static func triangleFit(_ points: [PagePoint], small: Double, boxArea: Double)
+        -> (a: PagePoint, b: PagePoint, c: PagePoint, error: Double)? {
+        let center = PagePoint(
+            x: points.map(\.x).reduce(0, +) / Double(points.count),
+            y: points.map(\.y).reduce(0, +) / Double(points.count))
+        guard let a = points.max(by: { distance($0, center) < distance($1, center) }),
+              let b = points.max(by: { distance($0, a) < distance($1, a) }),
+              let c = points.max(by: { distanceFromSegment($0, a, b) < distanceFromSegment($1, a, b) }) else { return nil }
+        let area = abs((b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y)) / 2
+        // A triangle fills between a quarter and a half of its bounding box.
+        guard area >= boxArea * 0.3 else { return nil }
+        let error = points.map { point in
+            min(distanceFromSegment(point, a, b), distanceFromSegment(point, b, c), distanceFromSegment(point, c, a))
+        }.reduce(0, +) / Double(points.count) / small
+        // Keep the corners in drawing order.
+        let ordered = [a, b, c].sorted { lhs, rhs in
+            (points.firstIndex(of: lhs) ?? 0) < (points.firstIndex(of: rhs) ?? 0)
+        }
+        return (ordered[0], ordered[1], ordered[2], error)
     }
 
     // MARK: Scribble to erase

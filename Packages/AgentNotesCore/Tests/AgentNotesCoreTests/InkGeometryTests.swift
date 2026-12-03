@@ -40,6 +40,34 @@ final class InkGeometryTests: XCTestCase {
 
     // MARK: Recognition
 
+    func testHandDrawnTriangleBecomesATriangle() {
+        let a = PagePoint(x: 100, y: 300), b = PagePoint(x: 200, y: 120), c = PagePoint(x: 310, y: 300)
+        var points = handLine(from: a, to: b, count: 20).dropLast() + handLine(from: b, to: c, count: 20).dropLast()
+        points += handLine(from: c, to: PagePoint(x: 103, y: 297), count: 20)
+        guard case .triangle(let p, let q, let r)? = InkGeometry.recognizeShape(Array(points)) else {
+            return XCTFail("expected a triangle")
+        }
+        for (found, expected) in zip([p, q, r], [a, b, c]) {
+            XCTAssertLessThan(InkGeometry.distance(found, expected), 8)
+        }
+    }
+
+    func testCircleIsNotTakenForATriangle() {
+        guard case .ellipse? = InkGeometry.recognizeShape(handEllipse(cx: 200, cy: 200, rx: 90, ry: 90)) else {
+            return XCTFail("expected a circle")
+        }
+    }
+
+    func testSmallMarksAreNeverShapesForTheLiveSnap() {
+        // The dots of "تثبيت" and short letter strokes stay handwriting.
+        let dot = handEllipse(cx: 50, cy: 50, rx: 3, ry: 3, count: 12, amplitude: 0.3)
+        XCTAssertNil(InkGeometry.recognizeShape(dot, minimumSize: 24))
+        let shortBar = handLine(from: PagePoint(x: 10, y: 10), to: PagePoint(x: 26, y: 11), count: 8)
+        XCTAssertNil(InkGeometry.recognizeShape(shortBar, minimumSize: 24))
+        // A real circle still is one.
+        XCTAssertNotNil(InkGeometry.recognizeShape(handEllipse(cx: 200, cy: 200, rx: 60, ry: 60), minimumSize: 24))
+    }
+
     func testWobblyLineBecomesAStraightLine() {
         let points = handLine(from: PagePoint(x: 50, y: 80), to: PagePoint(x: 350, y: 140))
         guard case .line(let from, let to)? = InkGeometry.recognizeShape(points) else {

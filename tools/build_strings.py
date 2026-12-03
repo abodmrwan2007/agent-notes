@@ -387,7 +387,7 @@ AR = {
     "Freehand": "رسم حر",
     "From": "من",
     "To": "إلى",
-    "Draw a line, circle or box and hold the pen still: it becomes perfect.": "ارسم خطاً أو دائرة أو مربعاً وأبقِ القلم ثابتاً: يصبح مثالياً.",
+    "Draw a line, circle, rectangle or triangle and keep the pen on the screen for a second: it becomes perfect before you lift it.": "ارسم خطاً أو دائرة أو مستطيلاً أو مثلثاً وأبقِ سن القلم على الشاشة ثانية واحدة: يصبح الشكل منتظماً قبل أن ترفع القلم.",
     "A soft pen-on-paper sound while you write.": "صوت ناعم لقلم على ورق أثناء الكتابة.",
     "Scribble over writing to erase it, without picking the eraser.": "خربش فوق الكتابة لمسحها دون اختيار الممحاة.",
     "When you lift the eraser, the pen or highlighter you used before comes back.": "عندما ترفع الممحاة يعود القلم أو أداة التمييز التي كنت تستخدمها.",

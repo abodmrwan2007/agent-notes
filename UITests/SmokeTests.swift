@@ -212,6 +212,16 @@ final class SmokeTests: XCTestCase {
         tap(app, "tool.pen")
         sleep(1)
         shot("11b-pen-options-arabic")
+        // Right to left, in landscape.
+        dismissPopover(app)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        tap(app, "tool.pen")
+        sleep(1)
+        shot("11c-pen-options-arabic-landscape")
+        dismissPopover(app)
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
     }
 
     /// Pens and brushes, highlighter, eraser, shapes, favourites, rulers, calculator, timer and
@@ -321,6 +331,106 @@ final class SmokeTests: XCTestCase {
         sleep(1)
         shot("21-customize-toolbar")
         tap(app, "customize.done")
+    }
+
+    /// What the last stroke did, reported by the editor in Debug builds.
+    private func inkProbe(_ app: XCUIApplication) -> String {
+        let probe = element(app, "editor.inkProbe")
+        return probe.exists ? probe.label : "missing"
+    }
+
+    private func choosePen(_ app: XCUIApplication, _ name: String) {
+        tap(app, "tool.pen")
+        if !app.buttons[name].firstMatch.waitForExistence(timeout: 3) {
+            tap(app, "tool.pen")
+        }
+        let item = app.buttons[name].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "\(name) missing")
+        item.tap()
+        dismissPopover(app)
+    }
+
+    /// Live effect ink, hold-to-correct while the pen is down, dots, and one-step undo.
+    /// The simulator draws with a finger; what Apple Pencil pressure and tilt look like is checked on a device.
+    func test4b_liveInkAndHoldToShape() {
+        continueAfterFailure = true
+        let app = launch(language: "en")
+        tap(app, "library.new", timeout: 15)
+        XCTAssertTrue(element(app, "editor.back").waitForExistence(timeout: 15))
+        sleep(2)
+
+        // Neon: drawn by the live engine while the finger moves; the saved strokes are the preview's.
+        choosePen(app, "Neon Pen")
+        stroke(app, from: CGVector(dx: 0.30, dy: 0.30), to: CGVector(dx: 0.75, dy: 0.34))
+        sleep(1)
+        var probe = inkProbe(app)
+        XCTAssertTrue(probe.hasPrefix("effect neon"), "neon stroke not drawn live: \(probe)")
+        XCTAssertTrue(probe.contains("match yes"), "saved neon differs from the preview: \(probe)")
+        shot("22a-neon-live")
+        // One neon stroke is one undo step (it is four PencilKit strokes).
+        XCTAssertTrue(app.buttons["Undo"].isEnabled)
+        app.buttons["Undo"].tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["Undo"].isEnabled, "neon stroke needed more than one undo")
+        app.buttons["Redo"].tap()
+        sleep(1)
+        XCTAssertTrue(app.buttons["Undo"].isEnabled)
+
+        // Rainbow, glitter, dashed and double-line, each live.
+        for (pen, key, y) in [("Rainbow Pen", "rainbow", 0.40), ("Glitter Pen", "glitter", 0.46),
+                              ("Dashed Pen", "dashed", 0.52), ("Double-line Pen", "doubleLine", 0.58)] {
+            choosePen(app, pen)
+            stroke(app, from: CGVector(dx: 0.30, dy: y), to: CGVector(dx: 0.75, dy: y + 0.03))
+            sleep(1)
+            probe = inkProbe(app)
+            XCTAssertTrue(probe.hasPrefix("effect \(key)") && probe.contains("match yes"), "\(pen): \(probe)")
+        }
+        // A tap with an effect pen leaves a dot (the dots of "تثبيت").
+        choosePen(app, "Dotted Pen")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.66)).tap()
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("effect dotted"), "tap left no dot: \(inkProbe(app))")
+        shot("22b-effects-live")
+
+        // Hold-to-correct with a normal pen: drag, keep the finger down 1.6 s, lift.
+        choosePen(app, "Ballpoint")
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.74))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.80)),
+                    withVelocity: .slow, thenHoldForDuration: 1.6)
+        sleep(1)
+        probe = inkProbe(app)
+        XCTAssertTrue(probe.hasPrefix("shape line shownWhileDown yes"), "shape not corrected while held: \(probe)")
+        // Lifting after half a second keeps the hand-drawn stroke.
+        let second = app.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.84))
+        second.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.88)),
+                     withVelocity: .slow, thenHoldForDuration: 0.5)
+        sleep(1)
+        probe = inkProbe(app)
+        XCTAssertTrue(probe.hasPrefix("pencilkit freehand"), "short hold was corrected: \(probe)")
+        shot("22c-hold-to-shape")
+    }
+
+    /// With "hold to draw shapes" off, holding the pen keeps the hand-drawn stroke.
+    func test4c_holdToShapeOff() {
+        continueAfterFailure = true
+        let app = launch(language: "en", extraArguments: ["-snapShapesOnHold", "NO"])
+        tap(app, "library.card", timeout: 15)
+        XCTAssertTrue(element(app, "editor.back").waitForExistence(timeout: 15))
+        sleep(2)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.62))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.66)),
+                    withVelocity: .slow, thenHoldForDuration: 1.6)
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("pencilkit freehand"), "corrected although the option is off: \(inkProbe(app))")
+        // The pen panel in landscape.
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        tap(app, "tool.pen")
+        sleep(1)
+        shot("22d-pen-panel-landscape")
+        dismissPopover(app)
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
     }
 
     func test5_pageObjects() {

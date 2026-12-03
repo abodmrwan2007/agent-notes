@@ -6,62 +6,70 @@ import UIKit
 /// the plain stroke while writing; when the pen lifts, the stroke is replaced by the effect's
 /// strokes. They are ordinary PencilKit strokes afterwards: erasable, movable, exported.
 enum PenEffects {
-    static func apply(_ effect: PenEffect, to stroke: PKStroke) -> [PKStroke]? {
+    /// Builds the strokes a pen with an effect leaves on the page. Used both for the live preview
+    /// while the pen is down and for the saved result, so the two are the same strokes.
+    /// Everything depends only on the path so far, measured along the paper, `width` (the pen's
+    /// thickness) and `seed` (fixed per stroke): adding points never changes what is already drawn.
+    static func apply(_ effect: PenEffect, to stroke: PKStroke, width: CGFloat? = nil, seed: UInt64? = nil) -> [PKStroke]? {
         let points = Array(stroke.path)
         guard points.count >= 2 else { return nil }
-        let width = points.map(\.size.width).max() ?? 4
+        let width = width ?? (points.map(\.size.width).max() ?? 4)
+        let seed = seed ?? UInt64(abs(stroke.path.creationDate.timeIntervalSinceReferenceDate * 1000))
+        let base = stroke.ink.color
+        var result: [PKStroke]
         switch effect {
         case .none:
             return nil
         case .straight:
             guard let first = points.first, let last = points.last else { return nil }
-            return [make(like: stroke, points: [first, interpolate(first, last, 0.5), last])]
+            result = [make(like: stroke, points: [first, interpolate(first, last, 0.5), last])]
         case .dashed:
             let dash = max(width * 2.5, 8)
             let gap = max(width * 1.6, 6)
-            return pieces(of: points, on: dash, off: gap).map { make(like: stroke, points: $0) }
+            result = pieces(of: points, on: dash, off: gap).map { make(like: stroke, points: $0) }
         case .dotted:
             let spacing = max(width * 2.2, 6)
-            return samples(of: points, every: spacing).map { point in
+            result = samples(of: points, every: spacing).map { point in
                 make(like: stroke, points: [point, moved(point, dx: 0.6, dy: 0)], widthScale: 1.25)
             }
         case .rainbow:
-            let segments = pieces(of: points, on: max(width * 3, 14), off: 0)
-            return segments.enumerated().map { index, part in
+            // One hue step per fixed distance on the paper, whatever the speed of the hand.
+            let step = max(width * 3, 14)
+            result = pieces(of: points, on: step, off: 0).enumerated().map { index, part in
                 let hue = CGFloat(index % 12) / 12
-                return make(like: stroke, points: part, color: UIColor(hue: hue, saturation: 0.85, brightness: 0.95, alpha: 1))
+                return make(like: stroke, points: part, color: UIColor(hue: hue, saturation: 0.85, brightness: 0.95, alpha: base.alphaComponent))
             }
         case .gradient:
-            let base = stroke.ink.color
             var hue: CGFloat = 0, saturation: CGFloat = 0, brightness: CGFloat = 0, alpha: CGFloat = 0
             base.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha)
-            let segments = pieces(of: points, on: max(width * 3, 12), off: 0)
-            let count = max(segments.count - 1, 1)
-            return segments.enumerated().map { index, part in
-                let shift = CGFloat(index) / CGFloat(count) * 0.35
+            let step = max(width * 3, 12)
+            result = pieces(of: points, on: step, off: 0).enumerated().map { index, part in
+                // Goes from the ink colour to a neighbouring hue and back every 40 steps.
+                let phase = CGFloat(index % 40) / 40
+                let shift = (phase < 0.5 ? phase : 1 - phase) * 0.7
                 let color = UIColor(
                     hue: (hue + shift).truncatingRemainder(dividingBy: 1),
                     saturation: max(saturation, 0.6), brightness: max(brightness, 0.75), alpha: alpha)
                 return make(like: stroke, points: part, color: color)
             }
         case .neon:
-            let base = stroke.ink.color
-            return [
-                make(like: stroke, points: points, color: base.withAlphaComponent(0.28), widthScale: 3.2),
-                make(like: stroke, points: points, color: base.withAlphaComponent(0.55), widthScale: 1.8),
-                make(like: stroke, points: points, color: UIColor.white.withAlphaComponent(0.9), widthScale: 0.45)
+            // A soft halo in the ink colour, a brighter body and a light core.
+            result = [
+                make(like: stroke, points: points, color: base.withAlphaComponent(0.18 * base.alphaComponent), widthScale: 4.2),
+                make(like: stroke, points: points, color: base.withAlphaComponent(0.35 * base.alphaComponent), widthScale: 2.6),
+                make(like: stroke, points: points, color: base.withAlphaComponent(0.9 * base.alphaComponent), widthScale: 1.3),
+                make(like: stroke, points: points, color: base.blended(with: .white, amount: 0.8).withAlphaComponent(base.alphaComponent), widthScale: 0.5)
             ]
         case .doubleLine:
-            let base = stroke.ink.color
-            return [
+            result = [
                 make(like: stroke, points: points, color: base, widthScale: 1.9),
                 make(like: stroke, points: points, color: .white, widthScale: 0.9)
             ]
         case .glitter:
-            var result = [stroke]
-            var generator = SeededRandom(seed: UInt64(points.count * 7919))
-            let base = stroke.ink.color
-            for point in samples(of: points, every: max(width * 1.4, 4)) {
+            result = [stroke]
+            for (index, point) in samples(of: points, every: max(width * 1.4, 4)).enumerated() {
+                // Each sparkle's position depends only on its place along the stroke.
+                var generator = SeededRandom(seed: seed &+ UInt64(index) &* 2_654_435_761)
                 for _ in 0..<2 {
                     let dot = moved(
                         point,
@@ -72,8 +80,9 @@ enum PenEffects {
                     result.append(make(like: stroke, points: [dot, end], color: sparkle, widthScale: 0.45))
                 }
             }
-            return result
         }
+        // Very short marks (dots, taps) still leave ink.
+        return result.isEmpty ? [stroke] : result
     }
 
     /// The shapes tool: the stroke becomes the recognised shape, or a straight line.
@@ -82,18 +91,23 @@ enum PenEffects {
         guard points.count >= 2, let first = points.first, let last = points.last else { return nil }
         let locations = points.map { PagePoint(x: Double($0.location.x), y: Double($0.location.y)) }
         if let shape = InkGeometry.recognizeShape(locations) {
-            let outline = shape.outline()
-            let typical = points[points.count / 2]
-            let newPoints = outline.enumerated().map { index, point in
-                PKStrokePoint(
-                    location: CGPoint(x: point.x, y: point.y),
-                    timeOffset: Double(index) * 0.01,
-                    size: typical.size, opacity: typical.opacity, force: typical.force,
-                    azimuth: typical.azimuth, altitude: typical.altitude)
-            }
-            return make(like: stroke, points: newPoints)
+            return Self.stroke(for: shape, like: stroke)
         }
         return make(like: stroke, points: [first, interpolate(first, last, 0.5), last])
+    }
+
+    /// A stroke along an ideal shape, with the pen, colour and typical pressure of `stroke`.
+    static func stroke(for shape: RecognizedShape, like stroke: PKStroke) -> PKStroke {
+        let points = Array(stroke.path)
+        let typical = points.isEmpty ? nil : points[points.count / 2]
+        let newPoints = shape.outline().enumerated().map { index, point in
+            PKStrokePoint(
+                location: CGPoint(x: point.x, y: point.y),
+                timeOffset: Double(index) * 0.01,
+                size: typical?.size ?? CGSize(width: 3, height: 3), opacity: typical?.opacity ?? 1,
+                force: typical?.force ?? 1, azimuth: typical?.azimuth ?? 0, altitude: typical?.altitude ?? .pi / 2)
+        }
+        return make(like: stroke, points: newPoints)
     }
 
     // MARK: Helpers
@@ -170,6 +184,22 @@ enum PenEffects {
         }
         if current.count > 1 { result.append(current) }
         return result.filter { $0.count >= 2 }
+    }
+}
+
+extension UIColor {
+    var alphaComponent: CGFloat {
+        var white: CGFloat = 0, alpha: CGFloat = 0
+        getWhite(&white, alpha: &alpha)
+        return alpha
+    }
+
+    func blended(with other: UIColor, amount: CGFloat) -> UIColor {
+        var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+        var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+        getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+        other.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+        return UIColor(red: r1 + (r2 - r1) * amount, green: g1 + (g2 - g1) * amount, blue: b1 + (b2 - b1) * amount, alpha: a1)
     }
 }
 

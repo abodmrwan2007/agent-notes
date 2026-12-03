@@ -1,3 +1,4 @@
+import PencilKit
 import PhotosUI
 import SwiftUI
 import UIKit
@@ -209,10 +210,24 @@ struct PenPopover: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
+            HStack(spacing: 8) {
+                // Quick switch between pen, highlighter and eraser without leaving the panel.
+                quickSwitch(.pen) {
+                    PenToolIcon(style: model.tool.penStyle, ink: Color(uiColor: model.tool.penColor),
+                                isSelected: model.tool.kind == .pen)
+                }
+                quickSwitch(.highlighter) {
+                    PenToolIcon(style: model.tool.highlighterStyle, ink: Color(uiColor: model.tool.highlighterColor),
+                                isSelected: model.tool.kind == .highlighter)
+                }
+                quickSwitch(.eraser) {
+                    ToolbarIcon(symbol: "eraser", tint: Vivid.pink, isSelected: model.tool.kind == .eraser)
+                }
                 Text(model.tool.kind.title)
                     .font(.system(.headline, design: .rounded))
                     .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .padding(.leading, 4)
                 Spacer()
                 Button(action: onDone) {
                     Text("Done")
@@ -226,21 +241,54 @@ struct PenPopover: View {
             }
             .padding(.horizontal, 18)
             .padding(.vertical, 12)
-            .background(LinearGradient(colors: [ink.opacity(0.9), ink.opacity(0.65)], startPoint: .leading, endPoint: .trailing))
+            .background(LinearGradient(colors: [headerColor.opacity(0.95), headerColor.opacity(0.7)], startPoint: .leading, endPoint: .trailing))
 
-            Picker("Options", selection: $showsAdvanced) {
-                Text("Basic").tag(false)
-                Text("Advanced").tag(true)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 18)
-            .padding(.vertical, 12)
+            if model.tool.kind == .eraser {
+                EraserPopover(model: model)
+            } else {
+                // The pen exactly as it will write: same engine, colour, thickness and opacity.
+                if let style = model.tool.style {
+                    BrushPreview(style: style, color: model.tool.color, width: model.tool.width,
+                                 opacity: model.tool.opacity, size: CGSize(width: 540, height: 86))
+                        .frame(height: 86)
+                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white))
+                        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.black.opacity(0.08)))
+                        .padding(.horizontal, 18)
+                        .padding(.top, 12)
+                        .accessibilityElement()
+                        .accessibilityLabel(Text(style.title))
+                        .accessibilityIdentifier("pen.preview")
+                }
+                Picker("Options", selection: $showsAdvanced) {
+                    Text("Basic").tag(false)
+                    Text("Advanced").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
 
-            ScrollView {
-                if showsAdvanced { advanced } else { basic }
+                ScrollView {
+                    if showsAdvanced { advanced } else { basic }
+                }
             }
         }
-        .frame(width: 580, height: 780)
+        .frame(width: 580, height: model.tool.kind == .eraser ? 480 : 820)
+    }
+
+    private var headerColor: Color {
+        model.tool.kind == .eraser ? Vivid.pink : ink
+    }
+
+    private func quickSwitch<Icon: View>(_ kind: InkToolKind, @ViewBuilder icon: () -> Icon) -> some View {
+        Button {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { model.selectTool(kind) }
+        } label: {
+            icon()
+                .background(Circle().fill(.white.opacity(model.tool.kind == kind ? 0.95 : 0.35)))
+        }
+        .accessibilityLabel(Text(kind.title))
+        .accessibilityIdentifier("pen.switch.\(kind.rawValue)")
+        .accessibilityAddTraits(model.tool.kind == kind ? .isSelected : [])
     }
 
     private var basic: some View {
@@ -248,7 +296,8 @@ struct PenPopover: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHGrid(rows: [GridItem(.fixed(96), spacing: 10), GridItem(.fixed(96), spacing: 10)], spacing: 10) {
                     ForEach(styles) { style in
-                        PenCard(style: style, ink: ink, isChosen: model.tool.style == style) {
+                        PenCard(style: style, color: model.tool.color, width: model.tool.width(of: style),
+                                opacity: model.tool.opacity(of: style), isChosen: model.tool.style == style) {
                             withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { model.tool.setStyle(style) }
                         }
                     }
@@ -306,7 +355,7 @@ struct PenPopover: View {
             }
             .settingCard()
             Toggle(isOn: $snapShapes) {
-                SettingLabel(title: "Hold to draw shapes", detail: "Draw a line, circle or box and hold the pen still: it becomes perfect.")
+                SettingLabel(title: "Hold to draw shapes", detail: "Draw a line, circle, rectangle or triangle and keep the pen on the screen for a second: it becomes perfect before you lift it.")
             }
             .settingCard()
             Toggle(isOn: $writingSound) {
@@ -327,14 +376,17 @@ struct PenPopover: View {
 /// One pen in the pen picker: a sample stroke and its name.
 struct PenCard: View {
     let style: PenStyle
-    let ink: Color
+    let color: UIColor
+    let width: CGFloat
+    let opacity: CGFloat
     let isChosen: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 4) {
-                PenStrokeSample(style: style, color: ink)
+                BrushPreview(style: style, color: color, width: min(width, 14), opacity: opacity,
+                             size: CGSize(width: 92, height: 50))
                     .frame(height: 50)
                 Text(style.title)
                     .font(.caption2.weight(.semibold))
@@ -357,6 +409,50 @@ struct PenCard: View {
         .buttonStyle(PressableStyle())
         .accessibilityLabel(Text(style.title))
         .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
+/// A wave drawn by the real ink engine (the same code that draws on the page), so neon glows,
+/// glitter sparkles and the opacity and thickness are what the pen will really leave.
+struct BrushPreview: View {
+    let style: PenStyle
+    let color: UIColor
+    let width: CGFloat
+    let opacity: CGFloat
+    let size: CGSize
+
+    var body: some View {
+        Image(uiImage: Self.image(style: style, color: color, width: width, opacity: opacity, size: size))
+            .resizable()
+            .scaledToFit()
+            .accessibilityHidden(true)
+    }
+
+    @MainActor private static var cache: [String: UIImage] = [:]
+
+    @MainActor static func image(style: PenStyle, color: UIColor, width: CGFloat, opacity: CGFloat, size: CGSize) -> UIImage {
+        let key = "\(style.rawValue)|\(color.hexString)|\(Int(width * 10))|\(Int(opacity * 100))|\(Int(size.width))x\(Int(size.height))"
+        if let cached = cache[key] { return cached }
+        let margin = max(width * 2.6, 10)
+        let count = 48
+        let samples = (0..<count).map { index -> LiveSample in
+            let t = CGFloat(index) / CGFloat(count - 1)
+            let x = margin + (size.width - 2 * margin) * t
+            let y = size.height / 2 + sin(t * .pi * 2) * (size.height / 2 - margin) * 0.8
+            return LiveSample(location: CGPoint(x: x, y: y), time: Double(index) * 0.012,
+                              force: 0.35 + 0.4 * sin(t * .pi), azimuth: 0, altitude: .pi / 3)
+        }
+        let spec = BrushSpec(
+            style: style, inkType: style.inkType, color: color.withAlphaComponent(style == .tape ? 0.92 : opacity),
+            width: width, effect: style.effect, seed: 7, creationDate: Date(timeIntervalSinceReferenceDate: 0))
+        let drawing = PKDrawing(strokes: LiveInkBuilder.strokes(spec, samples))
+        var image = UIImage()
+        UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+            image = drawing.image(from: CGRect(origin: .zero, size: size), scale: 2)
+        }
+        if cache.count > 200 { cache.removeAll() }
+        cache[key] = image
+        return image
     }
 }
 
