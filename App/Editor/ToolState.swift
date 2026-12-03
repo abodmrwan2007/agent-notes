@@ -97,6 +97,13 @@ enum PenStyle: String, CaseIterable, Identifiable, Codable {
     case gel
     case fountainPen
     case calligraphy
+    case rainbow
+    case neon
+    case dashed
+    case glitter
+    case doubleLine
+    case gradient
+    case dotted
     case fineliner
     case feltTip
     case brushPen
@@ -105,13 +112,6 @@ enum PenStyle: String, CaseIterable, Identifiable, Codable {
     case sketchPencil
     case crayon
     case watercolor
-    case dashed
-    case dotted
-    case rainbow
-    case neon
-    case doubleLine
-    case gradient
-    case glitter
     case tape
     case marker
     case straightMarker

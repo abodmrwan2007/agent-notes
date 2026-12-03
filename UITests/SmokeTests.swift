@@ -230,7 +230,9 @@ final class SmokeTests: XCTestCase {
         shot("12-pen-options")
         app.buttons["Rainbow Pen"].firstMatch.tap()
         tap(app, "pen.favorite")
-        app.buttons["Advanced"].firstMatch.tap()
+        let advanced = app.buttons["Advanced"].firstMatch
+        XCTAssertTrue(advanced.waitForExistence(timeout: 5), "Advanced tab missing")
+        advanced.tap()
         sleep(1)
         shot("13-pen-advanced")
         dismissPopover(app)

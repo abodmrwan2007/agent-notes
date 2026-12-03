@@ -62,8 +62,8 @@ struct LibraryView: View {
             if item == .all {
                 ToolbarItem(placement: .principal) {
                     Picker("Library", selection: $mode) {
-                        Label("Notes", systemImage: "book.closed").tag(LibraryMode.notes)
-                        Label("Flashcards", systemImage: "rectangle.on.rectangle.angled").tag(LibraryMode.flashcards)
+                        Text("Notes").tag(LibraryMode.notes)
+                        Text("Flashcards").tag(LibraryMode.flashcards)
                     }
                     .pickerStyle(.segmented)
                     .frame(width: 320)

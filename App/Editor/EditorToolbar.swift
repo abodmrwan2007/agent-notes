@@ -240,7 +240,7 @@ struct PenPopover: View {
                 if showsAdvanced { advanced } else { basic }
             }
         }
-        .frame(width: 480, height: 600)
+        .frame(width: 580, height: 780)
     }
 
     private var basic: some View {

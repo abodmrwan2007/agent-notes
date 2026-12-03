@@ -2,6 +2,41 @@
 
 Last updated: 2026-11-22. Update this file at the end of every working session.
 
+## CollaNote-style rebuild of the editor and library (2026-12-02) — `playground-16`
+
+The owner sent CollaNote screenshots (editor, pen picker, eraser, translate, rulers, calculator,
+timer, search, bookmarks, contents, toolbar customizer, library, planners) and asked to match its
+features and layout, and to drop the side extras (AI assistant, 3D heart, study screens). Original
+artwork and code; CollaNote's assets and brand were not copied.
+- Editor top bar: back, ≡ menu (rename, page actions, reading mode, side tools, finger drawing,
+  customize toolbar), undo/redo, the tool bar, Insert (+, with Add Page), Export, page thumbnails.
+- Tool bar (reorder/hide in Customize Toolbar, stored in `toolbar.items`): pens and brushes,
+  highlighter, eraser, lasso, text tool, select PDF text, stickers, translate, hand/pen, image,
+  shapes, laser pen, record (hidden by default).
+- Pens: 20 pens + 4 highlighters (`PenStyle`). Native inks; dashed, dotted, rainbow, neon,
+  double-line, gradient, glitter and straight highlighter are rebuilt from the stroke when the pen
+  lifts (`PenEffects`). No reed pen: the CI SDK has no reed ink. Pen popover: Basic (pen cards with
+  sample strokes, 84-colour grid + custom, thickness, opacity, Add to Favorites) and Advanced
+  (stabilizer = existing post-lift smoothing, hold-to-snap, writing sound, scribble to erase).
+  Favourite pens float on the right edge of the page.
+- Writing sound: filtered noise generated live (no audio files), loudness follows pen speed; off by
+  default.
+- Left rail: finger drawing, rulers popover (ruler / circle / set square / protractor, rotation,
+  colour, clear/frosted; strokes snap to edges after lifting), calculator panel (handwriting +
+  scientific, draggable), record, recordings, bookmarks, PDF contents (outline), countdown timer +
+  focus timer, search in this notebook (PDF text; handwriting read with Vision on demand), reading
+  mode, editor settings.
+- Translate tool: drag across (or draw around) text; Vision reads it and the translation shows in a
+  bubble beside it (iPadOS 18 `TranslationSession`; older iPadOS gets Apple's translation window),
+  with listen, copy, dictionary, web search, put on page. Options: languages, read aloud, how long
+  the result stays.
+- Library: logo sidebar (Home, Search, Favorites, Recents, Trash, coloured folders, tags, Settings,
+  Dark Mode switch), Notes/Flashcards switch, header with add/sort/grid-list, folder cards with
+  colours, notes with covers and a star, photo covers, floating new/quick-note/import buttons,
+  library backgrounds and appearance in Settings.
+- Hidden, code kept: AI assistant, atlas, study home, community. Their UI tests were removed.
+Status: see the CI result below. Not seen on a device yet.
+
 ## One tool bar, more pens, rulers, Circle to Translate (2026-11-22) — `playground-15`
 
 The owner asked for: a strong, colourful theme everywhere; the tools inside the top bar as one
