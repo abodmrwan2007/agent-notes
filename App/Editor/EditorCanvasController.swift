@@ -750,14 +750,23 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
 extension EditorCanvasController {
     private func setUpLiveInk() {
         defaultPanTouchTypes = scrollView.panGestureRecognizer.allowedTouchTypes
-        liveRecognizer.onBegin = { [weak self] touch, event in self?.liveBegin(touch, event) }
-        liveRecognizer.onMove = { [weak self] touch, event in self?.liveMove(touch, event) }
-        liveRecognizer.onEnd = { [weak self] touch, event in self?.liveEnd(touch, event) }
-        liveRecognizer.onCancel = { [weak self] in self?.cancelLiveSession() }
+        liveRecognizer.onBegin = { [weak self] touch, event in
+            MainActor.assumeIsolated { self?.liveBegin(touch, event) }
+        }
+        liveRecognizer.onMove = { [weak self] touch, event in
+            MainActor.assumeIsolated { self?.liveMove(touch, event) }
+        }
+        liveRecognizer.onEnd = { [weak self] touch, event in
+            MainActor.assumeIsolated { self?.liveEnd(touch, event) }
+        }
+        liveRecognizer.onCancel = { [weak self] in
+            MainActor.assumeIsolated { self?.cancelLiveSession() }
+        }
         view.addGestureRecognizer(liveRecognizer)
         #if DEBUG
         view.addSubview(inkProbe)
         #endif
+        applyInkOwnership()
     }
 
     /// True when this app, not PencilKit, draws the current pen (pens with an effect).
@@ -771,6 +780,8 @@ extension EditorCanvasController {
     /// One owner for the visible ink: PencilKit's drawing gesture is off while an effect pen is
     /// chosen, and the Pencil then cannot scroll the page (fingers still scroll and zoom).
     private func applyInkOwnership() {
+        // Before the view is loaded the scroll view's own touch types are not known yet.
+        guard isViewLoaded, !defaultPanTouchTypes.isEmpty else { return }
         let engine = engineOwnsInk
         for pageView in pageViews {
             pageView.canvas?.drawingGestureRecognizer.isEnabled = !engine
