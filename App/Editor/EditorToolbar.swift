@@ -229,6 +229,19 @@ struct PenPopover: View {
                     .lineLimit(1)
                     .padding(.leading, 4)
                 Spacer()
+                if model.tool.kind != .eraser {
+                    Button {
+                        if let preset = model.tool.makePreset() { FavoritePens.shared.add(preset) }
+                    } label: {
+                        Image(systemName: "star.fill")
+                            .font(.headline)
+                            .foregroundStyle(Vivid.orange)
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(.white))
+                    }
+                    .accessibilityLabel("Add to Favorites")
+                    .accessibilityIdentifier("pen.favorite")
+                }
                 Button(action: onDone) {
                     Text("Done")
                         .font(.headline)
@@ -321,18 +334,7 @@ struct PenPopover: View {
             .background(RoundedRectangle(cornerRadius: 16).fill(Theme.surface))
             .padding(.horizontal, 18)
 
-            Button {
-                if let preset = model.tool.makePreset() { FavoritePens.shared.add(preset) }
-            } label: {
-                Label("Add to Favorites", systemImage: "star.circle.fill")
-                    .font(.headline)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .background(Capsule().fill(Theme.surface))
-            }
-            .tint(Vivid.orange)
-            .accessibilityIdentifier("pen.favorite")
-            .padding(.bottom, 16)
+            Spacer(minLength: 16)
         }
     }
 

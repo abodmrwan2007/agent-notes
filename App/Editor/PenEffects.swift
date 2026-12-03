@@ -76,8 +76,11 @@ enum PenEffects {
                         dx: CGFloat(generator.next(in: -1...1)) * width * 1.8,
                         dy: CGFloat(generator.next(in: -1...1)) * width * 1.8)
                     let end = moved(dot, dx: 0.5, dy: 0)
-                    let sparkle = generator.next(in: 0...1) > 0.5 ? UIColor.white : base.withAlphaComponent(0.8)
-                    result.append(make(like: stroke, points: [dot, end], color: sparkle, widthScale: 0.45))
+                    // Gold and light flecks of the ink, visible on white paper.
+                    let gold = UIColor(red: 0.98, green: 0.78, blue: 0.22, alpha: 1)
+                    let sparkle = generator.next(in: 0...1) > 0.5 ? gold : base.blended(with: .white, amount: 0.45)
+                    let size = CGFloat(generator.next(in: 0.55...0.9))
+                    result.append(make(like: stroke, points: [dot, end], color: sparkle, widthScale: size))
                 }
             }
         }
