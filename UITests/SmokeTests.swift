@@ -340,11 +340,13 @@ final class SmokeTests: XCTestCase {
     }
 
     private func choosePen(_ app: XCUIApplication, _ name: String) {
+        // Not the saved favourite with the same name on the edge of the page.
+        let card = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'favorite.pen'", name)).firstMatch
         tap(app, "tool.pen")
-        if !app.buttons[name].firstMatch.waitForExistence(timeout: 3) {
+        if !card.waitForExistence(timeout: 3) {
             tap(app, "tool.pen")
         }
-        let item = app.buttons[name].firstMatch
+        let item = card
         XCTAssertTrue(item.waitForExistence(timeout: 5), "\(name) missing")
         item.tap()
         dismissPopover(app)

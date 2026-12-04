@@ -2,6 +2,43 @@
 
 Last updated: 2026-11-22. Update this file at the end of every working session.
 
+## Live pen ink and hold-to-correct with the pen down (2026-12-04) — `playground-17`
+
+Owner's acceptance criteria: the ink shown while writing must be the ink that stays (neon glow
+behind the tip, rainbow changing as you write), and a shape must be corrected after a 1-second rest
+while the pen is still on the screen.
+
+Stroke path before this change: PencilKit drew a plain line while the pen moved; after the lift
+`canvasViewDrawingDidChange` replaced it with `PenEffects` strokes on the next run-loop turn, and the
+hold correction was decided after the lift from the stroke's timestamps (`InkRefiner`).
+
+Now (`App/Editor/LiveInk.swift`, "Live ink" extension in `EditorCanvasController.swift`):
+- A passive gesture recognizer on the editor reads every pen sample (coalesced touches, pressure,
+  tilt) without taking part in the touch. `BrushSpec` (pen, colour+opacity, width, effect, seed) is
+  fixed at touch-down; `LiveInkBuilder` turns spec + samples into PencilKit strokes — the same
+  function for the live preview and for the saved strokes.
+- Effect pens: PencilKit's drawing gesture is off while one is chosen, the Pencil cannot scroll
+  (fingers still scroll/zoom). The active stroke is shown in a non-interactive PencilKit canvas inside
+  the page (moves with scroll and zoom). On lift the same strokes are added to the page as one undo
+  step; the preview is removed in `canvasViewDidFinishRendering` (no blink or double ink).
+- `PenEffects` made stable while drawing: rainbow/gradient colour by distance on the paper, dash
+  length from the pen width, glitter sparkles seeded by stroke and position; taps leave a dot.
+- Hold to correct (option "hold to draw shapes"): a common-mode `Timer` restarts when the pen moves
+  more than 6 pt and fires 1.0 s after it rests, with no new events needed. Recognised shapes (line,
+  circle, ellipse, axis-aligned rectangle, new triangle; at least 24 pt) replace the ink at once;
+  PencilKit's own stroke is cancelled and the app owns the ink. Moving 12 pt away returns to the
+  hand-drawn stroke. Lift before 1 s keeps the hand-drawn stroke. The after-lift hold correction was
+  removed. Touch cancel, tool or mode change cancel the timer.
+- Saving is unchanged: the per-page debounced autosave runs on lift, never on move.
+- Pen panel: pen/highlighter/eraser switch and favourite in the header; cards and a large preview
+  drawn by `LiveInkBuilder` in the current colour, thickness and opacity.
+Verified in CI (simulator, finger drawing, run 47205096756): live neon/rainbow/glitter/dashed/
+double-line strokes match the preview ("match yes"), one neon stroke = one undo, a tap with the
+dotted pen leaves a dot, held straight stroke corrected while down, 0.5 s hold stays freehand, option
+off stays freehand, Arabic RTL and landscape panel. Core tests for triangles and small marks pass.
+Not verified (needs Apple Pencil on a device): pressure/tilt look, palm rejection, how the glow looks
+while moving fast, circles and rectangles drawn by hand (the simulator only drags straight lines).
+
 ## CollaNote-style rebuild of the editor and library (2026-12-02) — `playground-16`
 
 The owner sent CollaNote screenshots (editor, pen picker, eraser, translate, rulers, calculator,
