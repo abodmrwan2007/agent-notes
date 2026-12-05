@@ -71,7 +71,7 @@ enum TextRecognizer {
     }
 
     /// Lines of text, top to bottom. Arabic is used when this iPad's Vision supports it.
-    static func recognize(_ image: UIImage) async throws -> String {
+    static func recognize(_ image: UIImage, languages: [String]? = nil) async throws -> String {
         guard let cgImage = image.cgImage else { throw Failure.nothingFound }
         let text: String = try await withCheckedThrowingContinuation { continuation in
             let request = VNRecognizeTextRequest { request, error in
@@ -93,7 +93,16 @@ enum TextRecognizer {
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
             let supported = (try? request.supportedRecognitionLanguages()) ?? []
-            let wanted = supported.filter { $0.hasPrefix("ar") } + supported.filter { $0.hasPrefix("en") }
+            let wanted: [String]
+            if let languages {
+                // The chosen languages this iPad can read, in the chosen order (English as a fallback).
+                let chosen = languages.compactMap { code in
+                    supported.first { $0 == code } ?? supported.first { $0.hasPrefix(String(code.prefix(2))) }
+                }
+                wanted = chosen.isEmpty ? supported.filter { $0.hasPrefix("en") } : chosen
+            } else {
+                wanted = supported.filter { $0.hasPrefix("ar") } + supported.filter { $0.hasPrefix("en") }
+            }
             if !wanted.isEmpty { request.recognitionLanguages = wanted }
             request.automaticallyDetectsLanguage = true
             do {

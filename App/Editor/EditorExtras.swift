@@ -167,9 +167,7 @@ struct EditorSettingsSheet: View {
                             Text("Strong")
                         }
                     }
-                    Toggle(isOn: $snapShapes) {
-                        Label { Text("Hold to draw shapes") } icon: { IconBadge(symbol: "square.on.circle", color: Vivid.green) }
-                    }
+                    WritingAssistSettings()
                     Toggle(isOn: $writingSound) {
                         Label { Text("Writing sound") } icon: { IconBadge(symbol: "speaker.wave.2.fill", color: Vivid.pink) }
                     }

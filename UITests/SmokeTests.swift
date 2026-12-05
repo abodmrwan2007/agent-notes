@@ -435,6 +435,46 @@ final class SmokeTests: XCTestCase {
         sleep(1)
     }
 
+    /// The hold time is a setting: with 0.5 s, holding 0.8 s already corrects the shape.
+    func test4d_shorterHoldTime() {
+        continueAfterFailure = true
+        let app = launch(language: "en", extraArguments: ["-shapeHoldDuration", "0.5"])
+        tap(app, "library.card", timeout: 15)
+        XCTAssertTrue(element(app, "editor.back").waitForExistence(timeout: 15))
+        sleep(2)
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.62))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.72, dy: 0.66)),
+                    withVelocity: .slow, thenHoldForDuration: 0.8)
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("shape line"), "0.5 s hold time not used: \(inkProbe(app))")
+    }
+
+    /// Handwriting to text: after a pause the written strokes become a text box; Undo brings them
+    /// back. The text itself comes from a fixed Debug answer (the simulator cannot handwrite).
+    func test4e_handwritingToText() {
+        continueAfterFailure = true
+        let app = launch(language: "en", extraArguments: [
+            "-inkToText.enabled", "YES", "-inkToText.delay", "0.8", "-uiTestInkToTextMock", "Anatomy 3 تثبيت"
+        ])
+        tap(app, "library.card", timeout: 15)
+        XCTAssertTrue(element(app, "editor.back").waitForExistence(timeout: 15))
+        sleep(2)
+        stroke(app, from: CGVector(dx: 0.30, dy: 0.40), to: CGVector(dx: 0.45, dy: 0.42))
+        stroke(app, from: CGVector(dx: 0.47, dy: 0.40), to: CGVector(dx: 0.60, dy: 0.43))
+        sleep(4)
+        XCTAssertTrue(inkProbe(app).hasPrefix("inkToText Anatomy 3 تثبيت"), "handwriting was not converted: \(inkProbe(app))")
+        shot("22e-handwriting-to-text")
+        app.buttons["Undo"].tap()
+        sleep(1)
+        shot("22f-handwriting-back-after-undo")
+
+        // The translate tool draws a dashed outline, not ink.
+        tap(app, "tool.lookup")
+        onPage(app, 0.2, 0.2).press(forDuration: 0.05, thenDragTo: onPage(app, 0.5, 0.3))
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("lookup outline"), "translate did not use the outline: \(inkProbe(app))")
+    }
+
     func test5_pageObjects() {
         var app = launch(language: "en")
         tap(app, "library.card", timeout: 15)

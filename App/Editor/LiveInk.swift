@@ -225,7 +225,7 @@ final class LiveInkSession {
 
 /// Seconds the pen must rest at the end of a stroke before the shape is corrected.
 enum LiveInkTiming {
-    static let holdDuration: TimeInterval = 1.0
+    static var holdDuration: TimeInterval { ShapeHold.duration }
     /// How far (screen points) the hand may tremble while resting.
     static let restTolerance: CGFloat = 6
     /// Moving this far (screen points) after the shape appears goes back to the hand-drawn stroke.

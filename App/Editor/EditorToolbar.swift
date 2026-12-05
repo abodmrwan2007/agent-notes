@@ -356,8 +356,8 @@ struct PenPopover: View {
                     .foregroundStyle(.secondary)
             }
             .settingCard()
-            Toggle(isOn: $snapShapes) {
-                SettingLabel(title: "Hold to draw shapes", detail: "Draw a line, circle, rectangle or triangle and keep the pen on the screen for a second: it becomes perfect before you lift it.")
+            VStack(alignment: .leading, spacing: 12) {
+                WritingAssistSettings()
             }
             .settingCard()
             Toggle(isOn: $writingSound) {

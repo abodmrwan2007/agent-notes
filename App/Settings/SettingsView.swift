@@ -24,7 +24,7 @@ struct SettingsView: View {
             }
 
             Section {
-                Toggle(isOn: $snapShapesOnHold) { Label { Text("Straighten shapes when holding the pen at the end") } icon: { IconBadge(symbol: "scribble", color: Vivid.purple) } }
+                WritingAssistSettings()
                 Toggle(isOn: $writingSound) { Label { Text("Writing sound") } icon: { IconBadge(symbol: "speaker.wave.2.fill", color: Vivid.pink) } }
                 Toggle(isOn: $scribbleToErase) { Label { Text("Scribble over ink to erase it") } icon: { IconBadge(symbol: "eraser.fill", color: Vivid.pink) } }
                 VStack(alignment: .leading) {

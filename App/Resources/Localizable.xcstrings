@@ -1581,16 +1581,6 @@
         }
       }
     },
-    "Draw a line, circle, rectangle or triangle and keep the pen on the screen for a second: it becomes perfect before you lift it.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ارسم خطاً أو دائرة أو مستطيلاً أو مثلثاً وأبقِ سن القلم على الشاشة ثانية واحدة: يصبح الشكل منتظماً قبل أن ترفع القلم."
-          }
-        }
-      }
-    },
     "Draw around the text": {
       "localizations": {
         "ar": {
@@ -1747,6 +1737,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "إنجليزي"
+          }
+        }
+      }
+    },
+    "English and Arabic": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإنجليزية والعربية"
           }
         }
       }
@@ -2241,6 +2241,16 @@
         }
       }
     },
+    "Handwriting to text": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحويل الكتابة اليدوية إلى نص"
+          }
+        }
+      }
+    },
     "Handwriting to text, translate, scan": {
       "localizations": {
         "ar": {
@@ -2357,6 +2367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "السجل"
+          }
+        }
+      }
+    },
+    "Hold time": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدة التثبيت"
           }
         }
       }
@@ -2571,6 +2591,16 @@
         }
       }
     },
+    "Keep the pen on the screen this long at the end of a line, circle, rectangle or triangle to make it perfect.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أبقِ سن القلم على الشاشة هذه المدة في نهاية الخط أو الدائرة أو المستطيل أو المثلث ليصبح الشكل منتظماً."
+          }
+        }
+      }
+    },
     "Labelled Diagrams": {
       "localizations": {
         "ar": {
@@ -2597,6 +2627,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "التسميات"
+          }
+        }
+      }
+    },
+    "Language of your handwriting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لغة كتابتك"
           }
         }
       }
@@ -3707,6 +3747,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "إيقاف مؤقت"
+          }
+        }
+      }
+    },
+    "Pause before converting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التوقف قبل التحويل"
           }
         }
       }
@@ -5311,16 +5361,6 @@
         }
       }
     },
-    "Straighten shapes when holding the pen at the end": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تقويم الأشكال عند تثبيت القلم في نهاية الخط"
-          }
-        }
-      }
-    },
     "Stroke smoothing": {
       "localizations": {
         "ar": {
@@ -6051,6 +6091,16 @@
         }
       }
     },
+    "This iPad's text recognition does not read Arabic; only English will be converted.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التعرف على النص في هذا الآيباد لا يقرأ العربية، فسيتحول الإنجليزي فقط."
+          }
+        }
+      }
+    },
     "This notebook and its handwriting will be removed from this device. This cannot be undone.": {
       "localizations": {
         "ar": {
@@ -6707,6 +6757,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "اكتب عملية مثل 12 × 3 + 4 ثم اضغط =. تأكد مما قُرئ قبل أن تعتمد على النتيجة."
+          }
+        }
+      }
+    },
+    "Write with the pen; when you stop, what you wrote becomes typed text in the same place. Undo brings your handwriting back. Works on this iPad with Apple's text recognition: nothing to download.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتب بالقلم، وعندما تتوقف يتحول ما كتبته إلى نص مطبوع في المكان نفسه. التراجع يعيد خط يدك. يعمل على هذا الآيباد بالتعرف على النص من Apple، ولا يحتاج تنزيل أي شيء."
           }
         }
       }

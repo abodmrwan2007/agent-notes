@@ -216,6 +216,11 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
     /// The page canvas that received the strokes; the preview is cleared once it has drawn them.
     private weak var handoffCanvas: PKCanvasView?
     private var defaultPanTouchTypes: [NSNumber] = []
+    /// The Translate tool's dashed selection outline while it is being drawn.
+    private var marquee: (pageView: PageView, layer: CAShapeLayer, points: [CGPoint])?
+    /// Handwriting waiting to be converted to text (Settings ▸ Handwriting to text).
+    private var inkToTextPending: (pageID: UUID, dates: [Date])?
+    private var inkToTextTimer: Timer?
     /// A PencilKit stroke cancelled for a shape correction, if PencilKit still delivers it.
     private var suppressedStrokeDeadline: Date?
     #if DEBUG
@@ -633,6 +638,12 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         let addedOneStroke = drawing.strokes.count == pageView.strokeCount + 1
         pageView.strokeCount = drawing.strokes.count
 
+        // Handwriting to text: remember what was just written with the pen.
+        if addedOneStroke, InkToText.isEnabled, model.tool.kind == .pen,
+           model.tool.style?.effect == PenEffect.none, let last = drawing.strokes.last {
+            noteHandwriting(last, pageID: pageView.pageID)
+        }
+
         // Circle to Translate: the circle is not ink. Remove it and read what it surrounds.
         if addedOneStroke, model.tool.kind == .lookup, let circle = drawing.strokes.last {
             var withoutCircle = drawing
@@ -769,10 +780,12 @@ extension EditorCanvasController {
         applyInkOwnership()
     }
 
-    /// True when this app, not PencilKit, draws the current pen (pens with an effect).
+    /// True when this app, not PencilKit, draws what the pen leaves (pens with an effect, and the
+    /// Translate tool's dashed outline).
     private var engineOwnsInk: Bool {
-        guard interaction == .ink, !model.isReadingMode,
-              [.pen, .highlighter].contains(model.tool.kind),
+        guard interaction == .ink, !model.isReadingMode else { return false }
+        if model.tool.kind == .lookup { return true }
+        guard [.pen, .highlighter].contains(model.tool.kind),
               let style = model.tool.style else { return false }
         return style.effect != .none
     }
@@ -797,6 +810,12 @@ extension EditorCanvasController {
 
     private func liveBegin(_ touch: UITouch, _ event: UIEvent) {
         cancelLiveSession()
+        // Still writing: the handwriting is converted only after a pause.
+        inkToTextTimer?.invalidate()
+        if model.tool.kind == .lookup, interaction == .ink, !model.isReadingMode {
+            beginMarquee(touch)
+            return
+        }
         guard writesWithCurrentTool, let spec = BrushSpec.current(model.tool) else { return }
         let point = touch.location(in: contentView)
         guard let pageView = pageViews.first(where: { $0.frame.contains(point) }),
@@ -812,6 +831,13 @@ extension EditorCanvasController {
     }
 
     private func liveMove(_ touch: UITouch, _ event: UIEvent) {
+        if let current = marquee {
+            for sample in event.coalescedTouches(for: touch) ?? [touch] {
+                marquee?.points.append(sample.location(in: current.pageView))
+            }
+            updateMarquee()
+            return
+        }
         guard let session = liveSession, let canvas = session.canvas else { return }
         for sample in event.coalescedTouches(for: touch) ?? [touch] {
             session.samples.append(LiveSample(touch: sample, in: canvas))
@@ -841,6 +867,13 @@ extension EditorCanvasController {
 
     private func liveEnd(_ touch: UITouch, _ event: UIEvent) {
         WritingSound.shared.penLifted()
+        if inkToTextPending != nil { restartInkToTextTimer() }
+        if let current = marquee {
+            let point = touch.location(in: current.pageView)
+            marquee?.points.append(point)
+            finishMarquee()
+            return
+        }
         guard let session = liveSession, let canvas = session.canvas else { return }
         session.holdTimer?.invalidate()
         liveSession = nil
@@ -869,11 +902,132 @@ extension EditorCanvasController {
 
     /// Ends the current stroke without leaving ink (touch cancelled, tool or page changed).
     private func cancelLiveSession() {
+        marquee?.layer.removeFromSuperlayer()
+        marquee = nil
         guard let session = liveSession else { return }
         session.holdTimer?.invalidate()
         liveSession = nil
         WritingSound.shared.penLifted()
         if session.owner == .engine { clearPreview() }
+    }
+
+    // MARK: Translate tool outline
+
+    /// A dashed, moving outline like a selection, never ink: a rectangle from where the pen
+    /// started, or the path drawn around the text.
+    private func beginMarquee(_ touch: UITouch) {
+        let point = touch.location(in: contentView)
+        guard let pageView = pageViews.first(where: { $0.frame.contains(point) }) else { return }
+        let teal = UIColor(red: 0.0, green: 0.62, blue: 0.70, alpha: 1)
+        let width = 1.5 / max(scrollView.zoomScale, 0.1)
+        let layer = CAShapeLayer()
+        layer.fillColor = teal.withAlphaComponent(0.08).cgColor
+        layer.strokeColor = teal.cgColor
+        layer.lineWidth = width
+        layer.lineJoin = .round
+        layer.lineDashPattern = [NSNumber(value: Double(width * 6)), NSNumber(value: Double(width * 4))]
+        let march = CABasicAnimation(keyPath: "lineDashPhase")
+        march.fromValue = 0
+        march.toValue = width * 20
+        march.duration = 0.8
+        march.repeatCount = .infinity
+        layer.add(march, forKey: "march")
+        pageView.layer.addSublayer(layer)
+        marquee = (pageView, layer, [touch.location(in: pageView)])
+        updateMarquee()
+    }
+
+    private var marqueeIsRectangle: Bool {
+        (UserDefaults.standard.string(forKey: EditorPrefs.translateMode) ?? "rect") == "rect"
+    }
+
+    private func marqueeArea() -> CGRect? {
+        guard let points = marquee?.points, let first = points.first, let last = points.last else { return nil }
+        if marqueeIsRectangle {
+            return CGRect(x: min(first.x, last.x), y: min(first.y, last.y),
+                          width: abs(last.x - first.x), height: abs(last.y - first.y))
+        }
+        return points.reduce(CGRect(origin: first, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }
+    }
+
+    private func updateMarquee() {
+        guard let current = marquee, let first = current.points.first else { return }
+        let path: UIBezierPath
+        if marqueeIsRectangle, let area = marqueeArea() {
+            path = UIBezierPath(rect: area)
+        } else {
+            path = UIBezierPath()
+            path.move(to: first)
+            for point in current.points.dropFirst() { path.addLine(to: point) }
+            path.close()
+        }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        current.layer.path = path.cgPath
+        CATransaction.commit()
+    }
+
+    private func finishMarquee() {
+        updateMarquee()
+        guard let current = marquee else { return }
+        let area = marqueeArea()
+        marquee = nil
+        // Leave the outline a moment while the text is being read, then let it go.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { current.layer.removeFromSuperlayer() }
+        guard let area, area.width > 8, area.height > 8 else { return }
+        let pageID = current.pageView.pageID
+        recordProbe("lookup outline")
+        model.translateArea(area, pageID: pageID, screenRect: screenRect(of: area, onPage: pageID))
+    }
+
+    // MARK: Handwriting to text
+
+    private func noteHandwriting(_ stroke: PKStroke, pageID: UUID) {
+        if inkToTextPending?.pageID != pageID { inkToTextPending = (pageID, []) }
+        inkToTextPending?.dates.append(stroke.path.creationDate)
+        restartInkToTextTimer()
+    }
+
+    private func restartInkToTextTimer() {
+        inkToTextTimer?.invalidate()
+        let timer = Timer(timeInterval: InkToText.delay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.convertPendingHandwriting() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        inkToTextTimer = timer
+    }
+
+    /// Replaces what was written since the last pause by typed text, as one undoable step.
+    private func convertPendingHandwriting() {
+        guard let pending = inkToTextPending else { return }
+        if liveSession != nil {
+            restartInkToTextTimer()
+            return
+        }
+        inkToTextPending = nil
+        guard InkToText.isEnabled, let pageView = pageViews.first(where: { $0.pageID == pending.pageID }),
+              let canvas = pageView.canvas else { return }
+        let dates = Set(pending.dates)
+        let strokes = canvas.drawing.strokes.filter { dates.contains($0.path.creationDate) }
+        guard !strokes.isEmpty, let rendered = InkToText.image(of: strokes) else { return }
+        let colorHex = (strokes.first?.ink.color ?? model.tool.penColor).hexString
+        Task { @MainActor [weak self, weak canvas] in
+            let text = await InkToText.read(rendered.image)
+            guard let self, let canvas else { return }
+            guard let text else {
+                self.recordProbe("inkToText none")
+                return
+            }
+            // Only if the handwriting is still there as it was.
+            let current = canvas.drawing
+            let remaining = current.strokes.filter { !dates.contains($0.path.creationDate) }
+            guard remaining.count == current.strokes.count - strokes.count else { return }
+            var after = current
+            after.strokes = remaining
+            self.setPageDrawing(after, pageID: pending.pageID, undoTo: current)
+            self.model.placeRecognizedText(text, in: rendered.bounds, pageID: pending.pageID, colorHex: colorHex)
+            self.recordProbe("inkToText \(text)")
+        }
     }
 
     // MARK: Hold to correct the shape
