@@ -21,6 +21,16 @@ public enum RecognizedShape: Equatable, Sendable {
     /// Three corners in drawing order.
     case triangle(PagePoint, PagePoint, PagePoint)
 
+    /// The middle of the shape (a line's start: it pivots around where it began).
+    public var center: PagePoint {
+        switch self {
+        case .line(let from, _): return from
+        case .ellipse(let center, _, _): return center
+        case .rectangle(let rect): return PagePoint(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2)
+        case .triangle(let a, let b, let c): return PagePoint(x: (a.x + b.x + c.x) / 3, y: (a.y + b.y + c.y) / 3)
+        }
+    }
+
     /// A short name for logs and tests ("line", "circle", "ellipse", "rectangle", "triangle").
     public var name: String {
         switch self {
@@ -183,6 +193,32 @@ public enum InkGeometry {
             (points.firstIndex(of: lhs) ?? 0) < (points.firstIndex(of: rhs) ?? 0)
         }
         return (ordered[0], ordered[1], ordered[2], error)
+    }
+
+    // MARK: Adjusting a corrected shape while the pen is still down
+
+    /// The outline of `shape` after the pen moved from `grab` (where it rested when the shape was
+    /// corrected) to `current` without lifting: a line's end follows the pen; other shapes grow,
+    /// shrink and turn around their centre (a circle only grows or shrinks).
+    public static func adjustedOutline(_ shape: RecognizedShape, grab: PagePoint, current: PagePoint) -> [PagePoint] {
+        if case .line(let from, _) = shape {
+            return RecognizedShape.line(from: from, to: current).outline()
+        }
+        let center = shape.center
+        let gx = grab.x - center.x, gy = grab.y - center.y
+        let vx = current.x - center.x, vy = current.y - center.y
+        let grabLength = (gx * gx + gy * gy).squareRoot()
+        let currentLength = (vx * vx + vy * vy).squareRoot()
+        guard grabLength > 1, currentLength > 1 else { return shape.outline() }
+        let scale = min(max(currentLength / grabLength, 0.2), 6)
+        var angle = atan2(vy, vx) - atan2(gy, gx)
+        if case .ellipse(_, let rx, let ry) = shape, abs(rx - ry) < 0.5 { angle = 0 }
+        let cosine = cos(angle), sine = sin(angle)
+        return shape.outline().map { point in
+            let dx = (point.x - center.x) * scale
+            let dy = (point.y - center.y) * scale
+            return PagePoint(x: center.x + dx * cosine - dy * sine, y: center.y + dx * sine + dy * cosine)
+        }
     }
 
     // MARK: Scribble to erase

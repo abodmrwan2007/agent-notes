@@ -101,9 +101,14 @@ enum PenEffects {
 
     /// A stroke along an ideal shape, with the pen, colour and typical pressure of `stroke`.
     static func stroke(for shape: RecognizedShape, like stroke: PKStroke) -> PKStroke {
+        Self.stroke(along: shape.outline(), like: stroke)
+    }
+
+    /// A stroke along given points, with the pen, colour and typical pressure of `stroke`.
+    static func stroke(along outline: [PagePoint], like stroke: PKStroke) -> PKStroke {
         let points = Array(stroke.path)
         let typical = points.isEmpty ? nil : points[points.count / 2]
-        let newPoints = shape.outline().enumerated().map { index, point in
+        let newPoints = outline.enumerated().map { index, point in
             PKStrokePoint(
                 location: CGPoint(x: point.x, y: point.y),
                 timeOffset: Double(index) * 0.01,

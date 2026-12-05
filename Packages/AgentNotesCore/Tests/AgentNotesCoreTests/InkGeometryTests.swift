@@ -52,6 +52,24 @@ final class InkGeometryTests: XCTestCase {
         }
     }
 
+    func testCorrectedShapesFollowThePenWhileItIsDown() {
+        // A circle grabbed on its edge grows when the pen moves outward.
+        let circle = RecognizedShape.ellipse(center: PagePoint(x: 100, y: 100), radiusX: 50, radiusY: 50)
+        let bigger = InkGeometry.adjustedOutline(circle, grab: PagePoint(x: 150, y: 100), current: PagePoint(x: 200, y: 100))
+        for point in bigger {
+            XCTAssertEqual(InkGeometry.distance(point, PagePoint(x: 100, y: 100)), 100, accuracy: 0.01)
+        }
+        // A rectangle turns with the pen: grabbed at a corner, moved a quarter turn around the centre.
+        let box = RecognizedShape.rectangle(PageRect(x: 0, y: 0, width: 100, height: 100))
+        let turned = InkGeometry.adjustedOutline(box, grab: PagePoint(x: 100, y: 100), current: PagePoint(x: 0, y: 100))
+        XCTAssertTrue(turned.contains { InkGeometry.distance($0, PagePoint(x: 0, y: 100)) < 0.01 })
+        XCTAssertTrue(turned.contains { InkGeometry.distance($0, PagePoint(x: 100, y: 0)) < 0.01 })
+        // A line's end follows the pen.
+        let line = RecognizedShape.line(from: PagePoint(x: 0, y: 0), to: PagePoint(x: 100, y: 0))
+        let moved = InkGeometry.adjustedOutline(line, grab: PagePoint(x: 100, y: 0), current: PagePoint(x: 80, y: 60))
+        XCTAssertEqual(moved.last.map { InkGeometry.distance($0, PagePoint(x: 80, y: 60)) } ?? 1, 0, accuracy: 0.01)
+    }
+
     func testCircleIsNotTakenForATriangle() {
         guard case .ellipse? = InkGeometry.recognizeShape(handEllipse(cx: 200, cy: 200, rx: 90, ry: 90)) else {
             return XCTFail("expected a circle")

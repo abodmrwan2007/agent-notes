@@ -128,6 +128,9 @@ struct AcknowledgementsView: View {
                 Text("The 3D heart in Atlas is made from these models: parts selected, merged, reduced and coloured. The changed model is shared under the same license.")
                     .foregroundStyle(.secondary)
             }
+            Section(header: Text(verbatim: "Handwriting fonts")) {
+                Text(verbatim: "Courgette, Caveat, Kalam, Patrick Hand, Dancing Script, Aref Ruqaa, Amiri, Lateef, Reem Kufi. SIL Open Font License 1.1: https://openfontlicense.org")
+            }
             Section(header: Text(verbatim: "GRDB.swift")) {
                 Text(verbatim: "Copyright (C) 2015-2025 Gwendal Roué. MIT License.")
                 Text("Library index database (not used in the Swift Playgrounds build).")

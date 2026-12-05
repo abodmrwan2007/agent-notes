@@ -72,6 +72,9 @@ public struct PageObject: Codable, Hashable, Identifiable, Sendable {
     public var noteStyle: NoteStyle?
     /// Text boxes that are links: "page:<page id>" or a web address. See `PageLink`.
     public var link: String?
+    /// Handwriting beautification: the handwriting fonts and spacing of a text box (nil = typed).
+    /// Older versions of the app ignore it and show the text in the system font.
+    public var textStyle: String?
 
     public init(
         id: UUID = UUID(),
@@ -86,9 +89,11 @@ public struct PageObject: Codable, Hashable, Identifiable, Sendable {
         lineWidth: Double? = nil,
         assetFileName: String? = nil,
         noteStyle: NoteStyle? = nil,
-        link: String? = nil
+        link: String? = nil,
+        textStyle: String? = nil
     ) {
         self.link = link
+        self.textStyle = textStyle
         self.id = id
         self.kind = kind
         self.frame = frame

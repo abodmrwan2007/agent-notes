@@ -467,6 +467,15 @@ final class SmokeTests: XCTestCase {
         app.buttons["Undo"].tap()
         sleep(1)
         shot("22f-handwriting-back-after-undo")
+        app.buttons["Redo"].tap()
+        sleep(1)
+        // The beautification settings with a preview of the fonts.
+        tap(app, "rail.settings")
+        XCTAssertTrue(element(app, "beautify.preview").waitForExistence(timeout: 5), "beautification settings missing")
+        sleep(1)
+        shot("22g-beautification-settings")
+        app.buttons["Done"].firstMatch.tap()
+        sleep(1)
 
         // The translate tool draws a dashed outline, not ink.
         tap(app, "tool.lookup")

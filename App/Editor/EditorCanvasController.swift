@@ -852,12 +852,7 @@ extension EditorCanvasController {
         WritingSound.shared.update(speed: speed)
 
         if session.shape != nil {
-            // Moving clearly away from the corrected shape goes back to the hand-drawn stroke.
-            if hypot(screenPoint.x - session.shapePoint.x, screenPoint.y - session.shapePoint.y) > LiveInkTiming.leaveShapeDistance {
-                session.shape = nil
-                session.restPoint = screenPoint
-                restartHoldTimer(session)
-            }
+            // The shape stays: moving the pen now resizes or turns it (see `inkStrokes`).
         } else if hypot(screenPoint.x - session.restPoint.x, screenPoint.y - session.restPoint.y) > LiveInkTiming.restTolerance {
             session.restPoint = screenPoint
             restartHoldTimer(session)
@@ -1057,7 +1052,7 @@ extension EditorCanvasController {
             session.owner = .engine
         }
         session.shape = shape
-        session.shapePoint = session.lastScreenPoint
+        session.shapeGrab = session.samples.last?.location ?? .zero
         session.shapeShownWhileDown = true
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
         showPreview(for: session)

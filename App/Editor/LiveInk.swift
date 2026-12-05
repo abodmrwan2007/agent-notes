@@ -99,9 +99,9 @@ enum LiveInkBuilder {
         return PenEffects.apply(spec.effect, to: base, width: spec.width, seed: spec.seed) ?? [base]
     }
 
-    /// The ink of a corrected shape, in the same pen.
-    static func shapeStrokes(_ spec: BrushSpec, _ shape: RecognizedShape, _ samples: [LiveSample]) -> [PKStroke] {
-        let shaped = PenEffects.stroke(for: shape, like: baseStroke(spec, samples))
+    /// The ink of a corrected shape (its outline, possibly resized or turned), in the same pen.
+    static func shapeStrokes(_ spec: BrushSpec, _ outline: [PagePoint], _ samples: [LiveSample]) -> [PKStroke] {
+        let shaped = PenEffects.stroke(along: outline, like: baseStroke(spec, samples))
         guard spec.effect != .none, spec.effect != .straight else { return [shaped] }
         return PenEffects.apply(spec.effect, to: shaped, width: spec.width, seed: spec.seed) ?? [shaped]
     }
@@ -197,7 +197,8 @@ final class LiveInkSession {
     var shape: RecognizedShape?
     /// Screen point where the pen last came to rest (the hold timer counts from there).
     var restPoint: CGPoint
-    var shapePoint: CGPoint = .zero
+    /// Where the pen rested (page) when the shape appeared: moving from there resizes or turns it.
+    var shapeGrab: CGPoint = .zero
     var lastScreenPoint: CGPoint
     var lastTime: TimeInterval
     var holdTimer: Timer?
@@ -218,7 +219,13 @@ final class LiveInkSession {
 
     /// The ink to show (and, when the pen lifts, to save).
     var inkStrokes: [PKStroke] {
-        if let shape { return LiveInkBuilder.shapeStrokes(spec, shape, samples) }
+        if let shape {
+            let current = samples.last?.location ?? shapeGrab
+            let outline = InkGeometry.adjustedOutline(
+                shape, grab: PagePoint(x: Double(shapeGrab.x), y: Double(shapeGrab.y)),
+                current: PagePoint(x: Double(current.x), y: Double(current.y)))
+            return LiveInkBuilder.shapeStrokes(spec, outline, samples)
+        }
         return LiveInkBuilder.strokes(spec, samples)
     }
 }
@@ -228,8 +235,6 @@ enum LiveInkTiming {
     static var holdDuration: TimeInterval { ShapeHold.duration }
     /// How far (screen points) the hand may tremble while resting.
     static let restTolerance: CGFloat = 6
-    /// Moving this far (screen points) after the shape appears goes back to the hand-drawn stroke.
-    static let leaveShapeDistance: CGFloat = 12
     /// Shapes smaller than this (page points) are never corrected: dots, letters, short dashes.
     static let minimumShapeSize = 24.0
 }

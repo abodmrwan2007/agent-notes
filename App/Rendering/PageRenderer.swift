@@ -131,7 +131,8 @@ enum PageRenderer {
                 drawStickyNote(object, in: rect, context: context)
             case .text:
                 drawText(object.text ?? "", in: rect.insetBy(dx: 4, dy: 4),
-                         size: object.fontSize ?? 18, color: UIColor(hex: object.colorHex ?? inkDefaultColor))
+                         size: object.fontSize ?? 18, color: UIColor(hex: object.colorHex ?? inkDefaultColor),
+                         style: HandwritingStyle(encoded: object.textStyle))
             case .image:
                 if let name = object.assetFileName, let picture = image(name) {
                     picture.draw(in: rect)
@@ -221,8 +222,14 @@ enum PageRenderer {
         drawText(object.text ?? "", in: textRect, size: object.fontSize ?? 15, color: UIColor(hex: inkDefaultColor))
     }
 
-    private static func drawText(_ text: String, in rect: CGRect, size: Double, color: UIColor) {
+    private static func drawText(_ text: String, in rect: CGRect, size: Double, color: UIColor, style: HandwritingStyle? = nil) {
         guard !text.isEmpty, rect.width > 1, rect.height > 1 else { return }
+        if let style {
+            // Beautified handwriting: handwriting fonts (Arabic and Latin) and its own spacing.
+            NSAttributedString(string: text, attributes: style.attributes(size: CGFloat(size), color: color))
+                .draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
+            return
+        }
         let paragraph = NSMutableParagraphStyle()
         // Natural alignment and direction: Arabic lines start on the right, English on the left.
         paragraph.alignment = .natural

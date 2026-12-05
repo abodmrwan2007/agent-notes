@@ -551,21 +551,45 @@ final class EditorModel {
         }
     }
 
-    /// Handwriting converted to text: a text box where the writing was, without leaving the pen.
+    /// Handwriting beautified: a text box in a handwriting font where the writing was, sitting on
+    /// the page's ruled lines (Settings: font, size, spacing, snap strength), without leaving the pen.
     /// Called in the same event as the removal of the strokes, so one Undo restores both.
     func placeRecognizedText(_ text: String, in area: CGRect, pageID: UUID, colorHex: String) {
         guard let page = manifest.pages.first(where: { $0.id == pageID }) else { return }
-        let lines = max(text.components(separatedBy: "\n").count, 1)
-        let fontSize = min(max(Double(area.height) / Double(lines) * 0.72, 12), 48)
-        let longest = text.components(separatedBy: "\n").map(\.count).max() ?? text.count
-        let width = min(max(Double(area.width) * 1.1, Double(longest) * fontSize * 0.62 + 16), page.size.width)
-        let height = Double(lines) * fontSize * 1.45 + 12
+        let style = InkToText.style
+        let lineCount = max(text.components(separatedBy: "\n").count, 1)
+        let handwritingSize = Double(area.height) / Double(lineCount) * 0.72
+        let fontSize = min(max(InkToText.unifiedSize ?? handwritingSize, 8), 60)
+        let font = style.font(size: CGFloat(fontSize))
+        let lineHeight = Double(font.lineHeight) * style.lineSpacing
+        let measured = (text as NSString).boundingRect(
+            with: CGSize(width: page.size.width, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin], attributes: style.attributes(size: CGFloat(fontSize), color: .black), context: nil)
+        let width = min(max(Double(area.width), Double(measured.width) + 16), page.size.width)
+        let height = max(lineHeight * Double(lineCount), Double(measured.height)) + 12
+        var top = Double(area.minY) - 4
+
+        // Snap the first line's baseline onto the nearest ruled line within reach.
+        if page.pdf == nil {
+            let rules = TemplateGeometry.layout(for: page.template, size: page.size).lines
+                .filter { abs($0.start.y - $0.end.y) < 0.5 && abs($0.end.x - $0.start.x) > page.size.width * 0.5 }
+                .map(\.start.y).sorted()
+            let gaps = zip(rules, rules.dropFirst()).map { $1 - $0 }.filter { $0 > 4 }
+            if let gap = gaps.min() {
+                let handwrittenBaseline = Double(area.minY) + Double(area.height) / Double(lineCount) * 0.82
+                if let nearest = rules.min(by: { abs($0 - handwrittenBaseline) < abs($1 - handwrittenBaseline) }),
+                   abs(nearest - handwrittenBaseline) <= gap * InkToText.snap.reach {
+                    top = nearest - 4 - Double(font.ascender)
+                }
+            }
+        }
         let frame = PageRect(
             x: min(max(Double(area.minX) - 4, 0), max(page.size.width - width, 0)),
-            y: min(max(Double(area.minY) - 4, 0), max(page.size.height - height, 0)),
+            y: min(max(top, 0), max(page.size.height - height, 0)),
             width: width, height: height)
         var layer = objects(for: pageID)
-        layer.add(PageObject(kind: .text, frame: frame, text: text, fontSize: fontSize, colorHex: colorHex))
+        layer.add(PageObject(kind: .text, frame: frame, text: text, fontSize: fontSize, colorHex: colorHex,
+                             textStyle: style.encoded))
         commitObjects(layer, pageID: pageID)
     }
 

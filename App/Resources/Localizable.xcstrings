@@ -541,6 +541,16 @@
         }
       }
     },
+    "Arabic handwriting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الخط العربي"
+          }
+        }
+      }
+    },
     "Arrow": {
       "localizations": {
         "ar": {
@@ -1661,6 +1671,16 @@
         }
       }
     },
+    "Dynamic thickness": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغليظ ديناميكي"
+          }
+        }
+      }
+    },
     "Easy": {
       "localizations": {
         "ar": {
@@ -2241,16 +2261,6 @@
         }
       }
     },
-    "Handwriting to text": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تحويل الكتابة اليدوية إلى نص"
-          }
-        }
-      }
-    },
     "Handwriting to text, translate, scan": {
       "localizations": {
         "ar": {
@@ -2397,6 +2407,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الرئيسي"
+          }
+        }
+      }
+    },
+    "How strongly the text is pulled onto the lines of the page.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مدى قوة جذب النص إلى أسطر الصفحة."
           }
         }
       }
@@ -2591,12 +2611,12 @@
         }
       }
     },
-    "Keep the pen on the screen this long at the end of a line, circle, rectangle or triangle to make it perfect.": {
+    "Keep the pen on the screen this long at the end of a line, circle, rectangle or triangle to make it perfect. Keep pressing and move to resize or turn it.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "أبقِ سن القلم على الشاشة هذه المدة في نهاية الخط أو الدائرة أو المستطيل أو المثلث ليصبح الشكل منتظماً."
+            "value": "أبقِ سن القلم على الشاشة هذه المدة في نهاية الخط أو الدائرة أو المستطيل أو المثلث ليصبح الشكل منتظماً. واصل الضغط وحرّك القلم لتغيير حجمه أو تدويره."
           }
         }
       }
@@ -2627,16 +2647,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "التسميات"
-          }
-        }
-      }
-    },
-    "Language of your handwriting": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لغة كتابتك"
           }
         }
       }
@@ -2757,6 +2767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "خط"
+          }
+        }
+      }
+    },
+    "Line spacing": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تباعد الأسطر"
           }
         }
       }
@@ -4181,6 +4201,16 @@
         }
       }
     },
+    "Real-time handwriting beautification": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحسين الخط في الوقت الفعلي"
+          }
+        }
+      }
+    },
     "Recents": {
       "localizations": {
         "ar": {
@@ -5171,6 +5201,16 @@
         }
       }
     },
+    "Snap strength": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شدة الالتصاق"
+          }
+        }
+      }
+    },
     "Soft Highlighter": {
       "localizations": {
         "ar": {
@@ -5237,6 +5277,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مثبّت الخط"
+          }
+        }
+      }
+    },
+    "Standard": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قياسية"
           }
         }
       }
@@ -6511,6 +6561,16 @@
         }
       }
     },
+    "Unify size and line spacing": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توحيد حجم الخط وتباعد الأسطر"
+          }
+        }
+      }
+    },
     "Unknown name: %@": {
       "localizations": {
         "ar": {
@@ -6641,6 +6701,16 @@
         }
       }
     },
+    "Weak": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضعيفة"
+          }
+        }
+      }
+    },
     "What's New": {
       "localizations": {
         "ar": {
@@ -6761,12 +6831,12 @@
         }
       }
     },
-    "Write with the pen; when you stop, what you wrote becomes typed text in the same place. Undo brings your handwriting back. Works on this iPad with Apple's text recognition: nothing to download.": {
+    "Write with the pen; when you stop, your writing becomes neat handwriting in the same place. Undo brings your own handwriting back. Works on this iPad with Apple's text recognition: nothing to download.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "اكتب بالقلم، وعندما تتوقف يتحول ما كتبته إلى نص مطبوع في المكان نفسه. التراجع يعيد خط يدك. يعمل على هذا الآيباد بالتعرف على النص من Apple، ولا يحتاج تنزيل أي شيء."
+            "value": "اكتب بالقلم، وعندما تتوقف تتحول كتابتك إلى خط يد مرتّب في المكان نفسه. التراجع يعيد خطك الأصلي. يعمل على هذا الآيباد بالتعرف على النص من Apple، ولا يحتاج تنزيل أي شيء."
           }
         }
       }
@@ -6777,6 +6847,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الكتابة"
+          }
+        }
+      }
+    },
+    "Writing language": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لغة الكتابة"
           }
         }
       }
