@@ -2,6 +2,26 @@
 
 Last updated: 2026-11-22. Update this file at the end of every working session.
 
+## Real-time handwriting beautification; shapes adjust while held (2026-12-05) — `playground-19`
+
+- The owner meant Freenotes' "real-time handwriting beautification" (screenshots): writing becomes
+  neat handwriting in a handwriting font, on the lines. Built on the handwriting-to-text pipeline:
+  Vision reads the pen strokes written since the last pause; a text box with `textStyle`
+  (`HandwritingStyle`: Latin font, Arabic font via font cascade, heavier stroke, line spacing) replaces
+  them, snapped onto ruled lines (`TemplateGeometry`) by strength; size unified or from the writing.
+  Language: "English and Arabic" or any language Vision reports on the device.
+- Fonts (SIL OFL 1.1, downloaded from github.com/google/fonts, ~2.2 MB, `App/Resources/Fonts.xcassets`,
+  licences in `third_party/fonts`, listed in Acknowledgements): Courgette, Caveat, Kalam, Patrick
+  Hand, Dancing Script, Aref Ruqaa, Amiri, Lateef, Reem Kufi. Registered at runtime from data
+  assets (works in Swift Playgrounds; build_playground.py copies the catalogue).
+- `PageObject.textStyle` is a new optional field; old files decode unchanged; old app versions show
+  the text in the system font.
+- Shapes: after the correction, moving without lifting resizes/turns the shape (line end follows the
+  pen) — `InkGeometry.adjustedOutline`, with core tests. It no longer reverts to freehand.
+Verified in CI run 47555278315: all tests pass; screenshots show Courgette + Aref Ruqaa in one line on
+a ruled line, and the settings with a live preview. Not verified: reading of real handwriting, and
+resizing a shape by hand (XCUITest cannot keep dragging after a hold).
+
 ## Hold time, dashed translate outline, handwriting to text (2026-12-05) — `playground-18`
 
 - Shape correction waits the hold time chosen in Settings (`shapeHoldDuration`, 0.3–2.5 s,
