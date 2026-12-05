@@ -2,6 +2,25 @@
 
 Last updated: 2026-11-22. Update this file at the end of every working session.
 
+## Hold time, dashed translate outline, handwriting to text (2026-12-05) — `playground-18`
+
+- Shape correction waits the hold time chosen in Settings (`shapeHoldDuration`, 0.3–2.5 s,
+  default 1.0).
+- Translate tool: the Pencil no longer leaves ink; a moving dashed outline (rectangle from the start
+  point, or the freehand path, per the tool's option) is drawn as a layer on the page and removed
+  after the text is read.
+- Handwriting to text (`App/Editor/InkToText.swift`; off by default): pen strokes (ordinary pens,
+  not highlighter or effect pens) written since the last pause are read with Vision in the chosen
+  language(s) — English, Arabic, or both mixed — after the pause (0.5–4 s), and replaced by a text
+  box in the same place and colour. Removal of the strokes and the new text box are one Undo step.
+  On-device only; nothing to download. If Vision on the iPad has no Arabic, Settings says so and
+  only English is read.
+- Settings rows (`WritingAssistSettings`) appear in Settings, Editor Settings and the pen panel.
+Verified in CI run 47516258945 (simulator): all UI tests pass, including hold time 0.5 s, the
+translate outline, and handwriting-to-text plumbing (conversion, placement, one-step Undo) with a
+fixed Debug recognition result. Not verified: how well Vision reads real Arabic and English
+handwriting — needs the owner's handwriting on a device.
+
 ## Live pen ink and hold-to-correct with the pen down (2026-12-04) — `playground-17`
 
 Owner's acceptance criteria: the ink shown while writing must be the ink that stays (neon glow
