@@ -691,6 +691,16 @@
         }
       }
     },
+    "Beautification": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحسين"
+          }
+        }
+      }
+    },
     "Blank": {
       "localizations": {
         "ar": {
@@ -2261,6 +2271,16 @@
         }
       }
     },
+    "Handwriting font": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خط يد جاهز"
+          }
+        }
+      }
+    },
     "Handwriting to text, translate, scan": {
       "localizations": {
         "ar": {
@@ -3107,6 +3127,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "مسطّر ضيّق"
+          }
+        }
+      }
+    },
+    "Natural variation": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفاوت طبيعي"
           }
         }
       }
@@ -4371,6 +4401,16 @@
         }
       }
     },
+    "Refine my handwriting": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحسين خط يدي"
+          }
+        }
+      }
+    },
     "Remembered": {
       "localizations": {
         "ar": {
@@ -5047,6 +5087,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الإعدادات"
+          }
+        }
+      }
+    },
+    "Settings ▸ Real-time handwriting beautification. Refine my handwriting keeps your own writing and straightens it onto the line, evens its size and smooths it, in any language. Or choose Handwriting font: 20 real handwriting fonts in English and Arabic, with better reading of b and 6, O and 0, and medical terms.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الإعدادات ▸ تحسين الخط في الوقت الفعلي. «تحسين خط يدي» يُبقي كتابتك نفسها ويعدّلها على السطر ويوحّد حجمها وينعّمها، بأي لغة. أو اختر «خط يد جاهز»: 20 خط يد حقيقي بالعربي والإنجليزي، مع قراءة أدق للحرف b والرقم 6 وO والصفر والمصطلحات الطبية."
           }
         }
       }
@@ -6911,6 +6961,16 @@
         }
       }
     },
+    "Your handwriting, neater as you write": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خط يدك أجمل وأنت تكتب"
+          }
+        }
+      }
+    },
     "Your latest strokes could not be saved.": {
       "localizations": {
         "ar": {
@@ -6921,12 +6981,32 @@
         }
       }
     },
+    "Your own handwriting stays yours: when you pause, it is straightened onto the line, made an even size and smoothed. Works in every language.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبقى خط يدك نفسه: عندما تتوقف يُعدَّل على السطر ويتوحّد حجمه ويصبح أنعم. يعمل مع كل اللغات."
+          }
+        }
+      }
+    },
     "Your pages are sent to Anthropic (Claude) to answer. Check important medical facts against your textbook.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "تُرسل صفحاتك إلى Anthropic ‏(Claude) للإجابة. راجع المعلومات الطبية المهمة في كتابك."
+          }
+        }
+      }
+    },
+    "Your writing is read and set in a handwriting font that you choose.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تُقرأ كتابتك وتُكتب بخط يد تختاره أنت."
           }
         }
       }

@@ -1,3 +1,4 @@
+import AgentNotesCore
 import AVFoundation
 import NaturalLanguage
 import SwiftUI
@@ -72,8 +73,54 @@ enum TextRecognizer {
 
     /// Lines of text, top to bottom. Arabic is used when this iPad's Vision supports it.
     static func recognize(_ image: UIImage, languages: [String]? = nil) async throws -> String {
+        let lines = try await candidates(in: image, languages: languages, customWords: [], count: 1)
+        let trimmed = lines.compactMap { $0.first?.string }.joined(separator: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw Failure.nothingFound }
+        return trimmed
+    }
+
+    /// Reads handwriting more carefully: Vision is given a vocabulary (study and medical terms),
+    /// each line's best three readings are weighed against the dictionary, and letters and digits
+    /// that look alike (b/6, O/0, l/1, S/5) are settled from the rest of the word.
+    @MainActor
+    static func recognizeHandwriting(_ image: UIImage, languages: [String]) async throws -> String {
+        let lines = try await candidates(in: image, languages: languages, customWords: StudyVocabulary.words, count: 3)
+        let text = lines.compactMap { options in
+            options.max { score($0.string, confidence: $0.confidence) < score($1.string, confidence: $1.confidence) }
+                .map { HandwritingDisambiguator.clean($0.string) }
+        }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw Failure.nothingFound }
+        return text
+    }
+
+    /// Vision's confidence, plus a bonus for each word the dictionary or the vocabulary knows.
+    @MainActor
+    static func score(_ text: String, confidence: Float) -> Double {
+        let words = text.split { !$0.isLetter }.map(String.init).filter { $0.count > 1 }
+        guard !words.isEmpty else { return Double(confidence) }
+        let known = words.filter { isKnownWord($0) }.count
+        return Double(confidence) + 0.25 * Double(known) / Double(words.count)
+    }
+
+    @MainActor private static let checker = UITextChecker()
+
+    @MainActor
+    static func isKnownWord(_ word: String) -> Bool {
+        if StudyVocabulary.lowercased.contains(word.lowercased()) { return true }
+        let isArabic = word.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+        let available = UITextChecker.availableLanguages
+        guard let language = isArabic ? available.first(where: { $0.hasPrefix("ar") })
+                                      : available.first(where: { $0.hasPrefix("en") }) else { return false }
+        let range = NSRange(location: 0, length: (word as NSString).length)
+        return checker.rangeOfMisspelledWord(in: word, range: range, startingAt: 0, wrap: false, language: language).location == NSNotFound
+    }
+
+    /// For each line (top to bottom), up to `count` readings with Vision's confidence.
+    private static func candidates(in image: UIImage, languages: [String]?, customWords: [String],
+                                   count: Int) async throws -> [[(string: String, confidence: Float)]] {
         guard let cgImage = image.cgImage else { throw Failure.nothingFound }
-        let text: String = try await withCheckedThrowingContinuation { continuation in
+        return try await withCheckedThrowingContinuation { continuation in
             let request = VNRecognizeTextRequest { request, error in
                 if let error {
                     continuation.resume(throwing: error)
@@ -87,11 +134,13 @@ enum TextRecognizer {
                             ? lhs.boundingBox.maxY > rhs.boundingBox.maxY
                             : lhs.boundingBox.minX < rhs.boundingBox.minX
                     }
-                    .compactMap { $0.topCandidates(1).first?.string }
-                continuation.resume(returning: lines.joined(separator: "\n"))
+                    .map { $0.topCandidates(count).map { (string: $0.string, confidence: $0.confidence) } }
+                    .filter { !$0.isEmpty }
+                continuation.resume(returning: lines)
             }
             request.recognitionLevel = .accurate
             request.usesLanguageCorrection = true
+            if !customWords.isEmpty { request.customWords = customWords }
             let supported = (try? request.supportedRecognitionLanguages()) ?? []
             let wanted: [String]
             if let languages {
@@ -111,9 +160,6 @@ enum TextRecognizer {
                 continuation.resume(throwing: error)
             }
         }
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw Failure.nothingFound }
-        return trimmed
     }
 
     /// Whether this iPad's Vision can read Arabic text (it depends on the iPadOS version).

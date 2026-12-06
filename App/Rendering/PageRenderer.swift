@@ -226,7 +226,7 @@ enum PageRenderer {
         guard !text.isEmpty, rect.width > 1, rect.height > 1 else { return }
         if let style {
             // Beautified handwriting: handwriting fonts (Arabic and Latin) and its own spacing.
-            NSAttributedString(string: text, attributes: style.attributes(size: CGFloat(size), color: color))
+            style.attributedString(text, size: CGFloat(size), color: color)
                 .draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
             return
         }

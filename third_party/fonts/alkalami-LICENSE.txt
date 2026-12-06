@@ -1,12 +1,10 @@
-Copyright (c) 1994-2025, SIL Global (https://www.sil.org/), with
-Reserved Font Names "Lateef" and "SIL".
-Latin glyphs copyright (c) 2018 The Crimson Pro Project Authors 
-(https://github.com/Fonthausen/CrimsonPro)
+Copyright (c) 2015-2023, SIL International (http://www.sil.org/),
+with Reserved Font Names "Alkalami" and "SIL".
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
-This license is copied below, and is also available with an FAQ at:
-https://openfontlicense.org/
 
+This license is copied below, and is also available with an FAQ at:
+http://scripts.sil.org/OFL
 
 ----------------------------------------------------
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
@@ -21,7 +19,7 @@ with others.
 
 The OFL allows the licensed fonts to be used, studied, modified and
 redistributed freely as long as they are not sold by themselves. The
-fonts, including any derivative works, can be bundled, embedded, 
+fonts, including any derivative works, can be bundled, embedded,
 redistributed and/or sold with any software provided that any reserved
 names are not used by derivative works. The fonts and derivatives,
 however, cannot be released under any other type of license. The
@@ -94,4 +92,3 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
-

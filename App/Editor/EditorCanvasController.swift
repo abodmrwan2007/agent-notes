@@ -1004,6 +1004,10 @@ extension EditorCanvasController {
               let canvas = pageView.canvas else { return }
         let dates = Set(pending.dates)
         let strokes = canvas.drawing.strokes.filter { dates.contains($0.path.creationDate) }
+        if InkToText.mode == .refine {
+            refineHandwriting(strokes, pageID: pending.pageID, canvas: canvas)
+            return
+        }
         guard !strokes.isEmpty, let rendered = InkToText.image(of: strokes) else { return }
         let colorHex = (strokes.first?.ink.color ?? model.tool.penColor).hexString
         Task { @MainActor [weak self, weak canvas] in
@@ -1023,6 +1027,43 @@ extension EditorCanvasController {
             self.model.placeRecognizedText(text, in: rendered.bounds, pageID: pending.pageID, colorHex: colorHex)
             self.recordProbe("inkToText \(text)")
         }
+    }
+
+    /// "Refine my handwriting": the writer's own strokes, each line straightened onto the ruled
+    /// line, made an even size and smoothed, as one undoable step. Nothing is recognised, so it
+    /// works for every language and for drawings in the middle of text.
+    private func refineHandwriting(_ strokes: [PKStroke], pageID: UUID, canvas: PKCanvasView) {
+        guard !strokes.isEmpty else { return }
+        let pagePoints = strokes.map { stroke in
+            stroke.path.map { point -> PagePoint in
+                let location = point.location.applying(stroke.transform)
+                return PagePoint(x: Double(location.x), y: Double(location.y))
+            }
+        }
+        let options = HandwritingRefiner.Options(
+            ruleYs: model.ruledLineYs(pageID: pageID),
+            snapReach: InkToText.snap.reach,
+            // Letters' body is about half the chosen text size.
+            targetBodyHeight: InkToText.unifiedSize.map { $0 * 0.5 },
+            smoothing: 0.35)
+        let refined = HandwritingRefiner.refineLines(pagePoints, options: options)
+        var replacements: [Date: PKStroke] = [:]
+        var largestMove = 0.0
+        for (index, stroke) in strokes.enumerated() {
+            let controlPoints = zip(stroke.path, zip(refined[index], pagePoints[index])).map { old, pair -> PKStrokePoint in
+                largestMove = max(largestMove, hypot(pair.0.x - pair.1.x, pair.0.y - pair.1.y))
+                return PKStrokePoint(location: CGPoint(x: pair.0.x, y: pair.0.y), timeOffset: old.timeOffset,
+                                     size: old.size, opacity: old.opacity, force: old.force,
+                                     azimuth: old.azimuth, altitude: old.altitude)
+            }
+            let path = PKStrokePath(controlPoints: controlPoints, creationDate: stroke.path.creationDate)
+            replacements[stroke.path.creationDate] = PKStroke(ink: stroke.ink, path: path, transform: .identity, mask: nil)
+        }
+        let current = canvas.drawing
+        var after = current
+        after.strokes = current.strokes.map { replacements[$0.path.creationDate] ?? $0 }
+        setPageDrawing(after, pageID: pageID, undoTo: current)
+        recordProbe("refine \(replacements.count) strokes moved \(Int(largestMove.rounded()))")
     }
 
     // MARK: Hold to correct the shape

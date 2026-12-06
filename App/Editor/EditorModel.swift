@@ -554,6 +554,14 @@ final class EditorModel {
     /// Handwriting beautified: a text box in a handwriting font where the writing was, sitting on
     /// the page's ruled lines (Settings: font, size, spacing, snap strength), without leaving the pen.
     /// Called in the same event as the removal of the strokes, so one Undo restores both.
+    /// Y of a page's horizontal ruled lines, top to bottom (none on PDF pages and blank paper).
+    func ruledLineYs(pageID: UUID) -> [Double] {
+        guard let page = manifest.pages.first(where: { $0.id == pageID }), page.pdf == nil else { return [] }
+        return TemplateGeometry.layout(for: page.template, size: page.size).lines
+            .filter { abs($0.start.y - $0.end.y) < 0.5 && abs($0.end.x - $0.start.x) > page.size.width * 0.5 }
+            .map(\.start.y).sorted()
+    }
+
     func placeRecognizedText(_ text: String, in area: CGRect, pageID: UUID, colorHex: String) {
         guard let page = manifest.pages.first(where: { $0.id == pageID }) else { return }
         let style = InkToText.style
@@ -570,10 +578,8 @@ final class EditorModel {
         var top = Double(area.minY) - 4
 
         // Snap the first line's baseline onto the nearest ruled line within reach.
-        if page.pdf == nil {
-            let rules = TemplateGeometry.layout(for: page.template, size: page.size).lines
-                .filter { abs($0.start.y - $0.end.y) < 0.5 && abs($0.end.x - $0.start.x) > page.size.width * 0.5 }
-                .map(\.start.y).sorted()
+        do {
+            let rules = ruledLineYs(pageID: pageID)
             let gaps = zip(rules, rules.dropFirst()).map { $1 - $0 }.filter { $0 > 4 }
             if let gap = gaps.min() {
                 let handwrittenBaseline = Double(area.minY) + Double(area.height) / Double(lineCount) * 0.82

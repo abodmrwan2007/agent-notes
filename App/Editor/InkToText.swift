@@ -1,3 +1,4 @@
+import AgentNotesCore
 import PencilKit
 import SwiftUI
 import UIKit
@@ -18,6 +19,27 @@ enum InkToText {
     static let sizeKey = "beautify.size"
     static let spacingKey = "beautify.spacing"
     static let snapKey = "beautify.snap"
+    static let modeKey = "beautify.mode"
+    static let naturalKey = "beautify.natural"
+
+    /// What happens to the writing after a pause.
+    enum Mode: String, CaseIterable, Identifiable {
+        /// Your own strokes, tidied: straightened onto the line, even in size, smoothed. Any language.
+        case refine
+        /// Read and set in a handwriting font.
+        case font
+        var id: String { rawValue }
+        var title: LocalizedStringKey {
+            switch self {
+            case .refine: return "Refine my handwriting"
+            case .font: return "Handwriting font"
+            }
+        }
+    }
+
+    static var mode: Mode {
+        UserDefaults.standard.string(forKey: modeKey).flatMap(Mode.init(rawValue:)) ?? .refine
+    }
 
     /// How strongly converted text is pulled onto the page's ruled lines.
     enum Snap: String, CaseIterable, Identifiable {
@@ -70,10 +92,11 @@ enum InkToText {
         let defaults = UserDefaults.standard
         let spacing = defaults.double(forKey: spacingKey)
         return HandwritingStyle(
-            latin: defaults.string(forKey: latinFontKey).flatMap(HandwritingFont.init(rawValue:)) ?? .courgette,
-            arabic: defaults.string(forKey: arabicFontKey).flatMap(HandwritingFont.init(rawValue:)) ?? .arefruqaa,
+            latin: defaults.string(forKey: latinFontKey).flatMap(HandwritingFont.init(rawValue:)) ?? HandwritingFont.defaultLatin,
+            arabic: defaults.string(forKey: arabicFontKey).flatMap(HandwritingFont.init(rawValue:)) ?? HandwritingFont.defaultArabic,
             bold: defaults.bool(forKey: boldKey),
-            lineSpacing: spacing > 0 ? spacing : 1)
+            lineSpacing: spacing > 0 ? spacing : 1,
+            natural: defaults.object(forKey: naturalKey) == nil ? true : defaults.bool(forKey: naturalKey))
     }
 
     /// Same size for all converted writing (nil: follow the size of the handwriting).
@@ -117,10 +140,11 @@ enum InkToText {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "-uiTestInkToTextMock"), arguments.indices.contains(index + 1) {
-            return arguments[index + 1]
+            // Through the same letter/digit clean-up as real readings.
+            return HandwritingDisambiguator.clean(arguments[index + 1])
         }
         #endif
-        let text = try? await TextRecognizer.recognize(image, languages: languageCodes)
+        let text = try? await TextRecognizer.recognizeHandwriting(image, languages: languageCodes)
         let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return trimmed.isEmpty ? nil : trimmed
     }
@@ -144,19 +168,23 @@ struct WritingAssistSettings: View {
     @AppStorage(InkToText.enabledKey) private var beautify = false
     @AppStorage(InkToText.languageKey) private var language = "auto"
     @AppStorage(InkToText.delayKey) private var delay = 1.5
-    @AppStorage(InkToText.latinFontKey) private var latinFont = HandwritingFont.courgette.rawValue
-    @AppStorage(InkToText.arabicFontKey) private var arabicFont = HandwritingFont.arefruqaa.rawValue
+    @AppStorage(InkToText.latinFontKey) private var latinFont = HandwritingFont.defaultLatin.rawValue
+    @AppStorage(InkToText.arabicFontKey) private var arabicFont = HandwritingFont.defaultArabic.rawValue
     @AppStorage(InkToText.boldKey) private var bold = false
     @AppStorage(InkToText.unifyKey) private var unify = true
     @AppStorage(InkToText.sizeKey) private var size = 18.0
     @AppStorage(InkToText.spacingKey) private var spacing = 1.0
     @AppStorage(InkToText.snapKey) private var snap = InkToText.Snap.standard.rawValue
+    @AppStorage(InkToText.modeKey) private var mode = InkToText.Mode.refine.rawValue
+    @AppStorage(InkToText.naturalKey) private var natural = true
 
     private var style: HandwritingStyle {
-        HandwritingStyle(latin: HandwritingFont(rawValue: latinFont) ?? .courgette,
-                         arabic: HandwritingFont(rawValue: arabicFont) ?? .arefruqaa,
-                         bold: bold, lineSpacing: spacing)
+        HandwritingStyle(latin: HandwritingFont(rawValue: latinFont) ?? HandwritingFont.defaultLatin,
+                         arabic: HandwritingFont(rawValue: arabicFont) ?? HandwritingFont.defaultArabic,
+                         bold: bold, lineSpacing: spacing, natural: natural)
     }
+
+    private var usesFont: Bool { mode == InkToText.Mode.font.rawValue }
 
     var body: some View {
         Toggle(isOn: $snapShapes) {
@@ -182,29 +210,46 @@ struct WritingAssistSettings: View {
         }
         .accessibilityIdentifier("settings.inkToText")
         if beautify {
+            VStack(alignment: .leading, spacing: 6) {
+                Picker("Beautification", selection: $mode) {
+                    ForEach(InkToText.Mode.allCases) { choice in
+                        Text(choice.title).tag(choice.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("beautify.mode")
+                Group {
+                    if usesFont {
+                        Text("Your writing is read and set in a handwriting font that you choose.")
+                    } else {
+                        Text("Your own handwriting stays yours: when you pause, it is straightened onto the line, made an even size and smoothed. Works in every language.")
+                    }
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+        }
+        if beautify, usesFont {
             // A preview of the chosen look.
-            Text(verbatim: "Anatomy 3 – تثبيت")
+            Text(verbatim: "Anatomy 3 B12 – تثبيت")
                 .font(Font(style.font(size: 26) as CTFont))
                 .fontWeight(bold ? .semibold : .regular)
                 .foregroundStyle(Theme.text)
                 .frame(maxWidth: .infinity, alignment: .center)
                 .padding(.vertical, 6)
                 .accessibilityIdentifier("beautify.preview")
-            Picker(selection: $latinFont) {
-                ForEach(HandwritingFont.latin) { font in
-                    fontName(font).tag(font.rawValue)
-                }
-            } label: {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Handwriting")
+                FontGallery(fonts: HandwritingFont.latin, selection: $latinFont)
             }
-            Picker(selection: $arabicFont) {
-                ForEach(HandwritingFont.arabic) { font in
-                    fontName(font).tag(font.rawValue)
-                }
-            } label: {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("Arabic handwriting")
+                FontGallery(fonts: HandwritingFont.arabic, selection: $arabicFont)
             }
+            Toggle("Natural variation", isOn: $natural)
             Toggle("Dynamic thickness", isOn: $bold)
+        }
+        if beautify {
             Picker(selection: $language) {
                 Text("English and Arabic").tag("auto")
                 ForEach(InkToText.supportedLanguages, id: \.self) { code in
@@ -243,7 +288,7 @@ struct WritingAssistSettings: View {
                 Text("Write with the pen; when you stop, your writing becomes neat handwriting in the same place. Undo brings your own handwriting back. Works on this iPad with Apple's text recognition: nothing to download.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                if language != "en-US", !TextRecognizer.supportsArabic {
+                if usesFont, language != "en-US", !TextRecognizer.supportsArabic {
                     Text("This iPad's text recognition does not read Arabic; only English will be converted.")
                         .font(.footnote)
                         .foregroundStyle(Vivid.orange)
@@ -252,12 +297,44 @@ struct WritingAssistSettings: View {
         }
     }
 
-    @ViewBuilder
-    private func fontName(_ font: HandwritingFont) -> some View {
-        if font == .typed {
-            Text("Typed text")
-        } else {
-            Text(verbatim: font.displayName)
+}
+
+/// Handwriting fonts side by side, each showing a sample written in it; tap one to choose it.
+private struct FontGallery: View {
+    let fonts: [HandwritingFont]
+    @Binding var selection: String
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(fonts) { font in
+                    let chosen = selection == font.rawValue
+                    Button {
+                        selection = font.rawValue
+                    } label: {
+                        VStack(spacing: 4) {
+                            Text(verbatim: font.sample)
+                                .font(font.uiFont(size: 22).map { Font($0 as CTFont) } ?? .system(size: 18))
+                                .lineLimit(1)
+                                .foregroundStyle(Theme.text)
+                            if font == .typed {
+                                Text("Typed text").font(.caption2).foregroundStyle(.secondary)
+                            } else {
+                                Text(verbatim: font.displayName).font(.caption2).foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .frame(minWidth: 120)
+                        .background(RoundedRectangle(cornerRadius: 12).fill(chosen ? Vivid.purple.opacity(0.15) : Color.secondary.opacity(0.08)))
+                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(chosen ? Vivid.purple : .clear, lineWidth: 2))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("beautify.font.\(font.rawValue)")
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 2)
         }
     }
 }

@@ -454,7 +454,8 @@ final class SmokeTests: XCTestCase {
     func test4e_handwritingToText() {
         continueAfterFailure = true
         let app = launch(language: "en", extraArguments: [
-            "-inkToText.enabled", "YES", "-inkToText.delay", "0.8", "-uiTestInkToTextMock", "Anatomy 3 تثبيت"
+            "-inkToText.enabled", "YES", "-inkToText.delay", "0.8", "-beautify.mode", "font",
+            "-beautify.latin", "shadowsintolight", "-uiTestInkToTextMock", "6one B12 Anatomy 3 تثبيت"
         ])
         tap(app, "library.card", timeout: 15)
         XCTAssertTrue(element(app, "editor.back").waitForExistence(timeout: 15))
@@ -462,7 +463,8 @@ final class SmokeTests: XCTestCase {
         stroke(app, from: CGVector(dx: 0.30, dy: 0.40), to: CGVector(dx: 0.45, dy: 0.42))
         stroke(app, from: CGVector(dx: 0.47, dy: 0.40), to: CGVector(dx: 0.60, dy: 0.43))
         sleep(4)
-        XCTAssertTrue(inkProbe(app).hasPrefix("inkToText Anatomy 3 تثبيت"), "handwriting was not converted: \(inkProbe(app))")
+        // "6one" is read as "bone"; "B12" stays as written.
+        XCTAssertTrue(inkProbe(app).hasPrefix("inkToText bone B12 Anatomy 3 تثبيت"), "handwriting was not converted: \(inkProbe(app))")
         shot("22e-handwriting-to-text")
         app.buttons["Undo"].tap()
         sleep(1)
@@ -474,6 +476,15 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(element(app, "beautify.preview").waitForExistence(timeout: 5), "beautification settings missing")
         sleep(1)
         shot("22g-beautification-settings")
+        // Choosing an Arabic font from the gallery of previews.
+        let marhey = element(app, "beautify.font.marhey")
+        if marhey.waitForExistence(timeout: 3) {
+            marhey.tap()
+            sleep(1)
+            shot("22h-font-gallery-marhey")
+        } else {
+            XCTFail("font gallery missing")
+        }
         app.buttons["Done"].firstMatch.tap()
         sleep(1)
 
@@ -482,6 +493,30 @@ final class SmokeTests: XCTestCase {
         onPage(app, 0.2, 0.2).press(forDuration: 0.05, thenDragTo: onPage(app, 0.5, 0.3))
         sleep(1)
         XCTAssertTrue(inkProbe(app).hasPrefix("lookup outline"), "translate did not use the outline: \(inkProbe(app))")
+    }
+
+    /// "Refine my handwriting" (the default): after a pause the strokes just written stay the
+    /// writer's own but are straightened onto the ruled line; Undo brings back the sloped writing.
+    func test4f_refineHandwriting() {
+        continueAfterFailure = true
+        let app = launch(language: "en", extraArguments: ["-inkToText.enabled", "YES", "-inkToText.delay", "2.5"])
+        tap(app, "library.card", timeout: 15)
+        XCTAssertTrue(element(app, "editor.back").waitForExistence(timeout: 15))
+        sleep(2)
+        // Three "words" written going uphill.
+        stroke(app, from: CGVector(dx: 0.25, dy: 0.50), to: CGVector(dx: 0.38, dy: 0.48))
+        stroke(app, from: CGVector(dx: 0.40, dy: 0.475), to: CGVector(dx: 0.55, dy: 0.455))
+        stroke(app, from: CGVector(dx: 0.57, dy: 0.45), to: CGVector(dx: 0.72, dy: 0.43))
+        shot("22i-refine-before")
+        sleep(5)
+        let probe = inkProbe(app)
+        XCTAssertTrue(probe.hasPrefix("refine 3 strokes"), "handwriting was not refined: \(probe)")
+        let moved = Int(probe.components(separatedBy: "moved ").last?.split(separator: " ").first ?? "") ?? 0
+        XCTAssertGreaterThan(moved, 3, "the strokes did not move: \(probe)")
+        shot("22j-refine-after")
+        app.buttons["Undo"].tap()
+        sleep(1)
+        shot("22k-refine-undo")
     }
 
     func test5_pageObjects() {
