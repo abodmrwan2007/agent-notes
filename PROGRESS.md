@@ -21,6 +21,13 @@ Last updated: 2026-11-22. Update this file at the end of every working session.
   Script, Courgette) and 5 Arabic (Aref Ruqaa, Marhey, Alkalami, Vibes, Blaka); ~2.6 MB. Settings show a
   gallery of previews; "Natural variation" jitters Latin glyph baseline/size (deterministic). Unknown
   stored fonts fall back to the defaults.
+- Cover tape (owner asked for Freenotes' cover-and-tap): Tape pen strokes are drawn at alpha 0.97;
+  a finger tap on one (tap recogniser + the live-ink handler, deduplicated) sets it to 0.14
+  (revealed) and back. Identified by opacity (PencilKit's stored point size is not the tool width).
+  Saved, not an undo step; tape is excluded from handwriting refinement.
+Verified in CI run 47682408223: all 20 UI tests and core tests pass; screenshots show uphill strokes
+straightened onto ruled lines, the font gallery, "6one"→"bone" with B12 kept, and tape covered then
+revealed. Not verified: real Pencil handwriting refinement and Vision accuracy on a device.
 
 ## Real-time handwriting beautification; shapes adjust while held (2026-12-05) — `playground-19`
 
