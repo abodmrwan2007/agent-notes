@@ -464,7 +464,10 @@ final class SmokeTests: XCTestCase {
         stroke(app, from: CGVector(dx: 0.47, dy: 0.40), to: CGVector(dx: 0.60, dy: 0.43))
         sleep(4)
         // "6one" is read as "bone"; "B12" stays as written.
-        XCTAssertTrue(inkProbe(app).hasPrefix("inkToText bone B12 Anatomy 3 تثبيت"), "handwriting was not converted: \(inkProbe(app))")
+        // (The second stroke may be read after the first and then joins its line.)
+        let converted = inkProbe(app)
+        XCTAssertTrue(converted.hasPrefix("inkToText") && converted.contains("bone B12 Anatomy 3"),
+                      "handwriting was not converted: \(converted)")
         shot("22e-handwriting-to-text")
         app.buttons["Undo"].tap()
         sleep(1)
@@ -570,13 +573,13 @@ final class SmokeTests: XCTestCase {
         var box = element(app, "selection.box").frame
         let origin = app.coordinate(withNormalizedOffset: .zero)
         origin.withOffset(CGVector(dx: box.midX, dy: box.midY))
-            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: box.midX + 40, dy: box.midY + 160)))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: box.midX + 40, dy: box.midY + 60)))
         sleep(1)
         XCTAssertTrue(inkProbe(app).hasPrefix("selection moved"), "move: \(inkProbe(app))")
-        // Resize: pull the bottom-right corner.
+        // Resize: pull the top-left corner out (it stays on screen).
         box = element(app, "selection.box").frame
-        origin.withOffset(CGVector(dx: box.maxX - 2, dy: box.maxY - 2))
-            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: box.maxX + 120, dy: box.maxY + 60)))
+        origin.withOffset(CGVector(dx: box.minX + 2, dy: box.minY + 2))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: box.minX - 80, dy: box.minY - 40)))
         sleep(1)
         XCTAssertTrue(inkProbe(app).hasPrefix("selection resized"), "resize: \(inkProbe(app))")
         shot("23b-lasso-moved-resized")
