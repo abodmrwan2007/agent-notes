@@ -16,15 +16,67 @@ public enum HandwritingRefiner {
         /// 0 (none) to 1 (strong).
         public var smoothing: Double
         public var straighten: Bool
+        /// Space between words as a multiple of the letters' body height (nil: as written).
+        public var wordSpacing: Double?
 
         public init(ruleYs: [Double] = [], snapReach: Double = 0.45, targetBodyHeight: Double? = nil,
-                    smoothing: Double = 0.35, straighten: Bool = true) {
+                    smoothing: Double = 0.35, straighten: Bool = true, wordSpacing: Double? = nil) {
             self.ruleYs = ruleYs
             self.snapReach = snapReach
             self.targetBodyHeight = targetBodyHeight
             self.smoothing = smoothing
             self.straighten = straighten
+            self.wordSpacing = wordSpacing
         }
+    }
+
+    /// Groups one line's strokes into words (indices, left to right): a gap wider than
+    /// `threshold` starts a new word.
+    public static func words(_ strokes: [[PagePoint]], threshold: Double) -> [[Int]] {
+        let spans = strokes.enumerated().compactMap { index, stroke -> (index: Int, minX: Double, maxX: Double)? in
+            guard let minX = stroke.map(\.x).min(), let maxX = stroke.map(\.x).max() else { return nil }
+            return (index, minX, maxX)
+        }.sorted { $0.minX < $1.minX }
+        var groups: [[Int]] = []
+        var reach = -Double.infinity
+        for span in spans {
+            if groups.isEmpty || span.minX - reach > threshold {
+                groups.append([span.index])
+            } else {
+                groups[groups.count - 1].append(span.index)
+            }
+            reach = max(reach, span.maxX)
+        }
+        return groups
+    }
+
+    /// Makes every gap between words `gap` wide. The word written first stays where it is.
+    static func spaceWords(_ strokes: [[PagePoint]], body: Double, gap: Double) -> [[PagePoint]] {
+        let groups = words(strokes, threshold: body * 0.55)
+        guard groups.count >= 2 else { return strokes }
+        let bounds = groups.map { group -> (minX: Double, maxX: Double) in
+            let xs = group.flatMap { strokes[$0] }.map(\.x)
+            return (xs.min() ?? 0, xs.max() ?? 0)
+        }
+        let anchor = groups.firstIndex { $0.contains(0) } ?? 0
+        var shifts = Array(repeating: 0.0, count: groups.count)
+        var edge = bounds[anchor].maxX
+        for index in groups.indices where index > anchor {
+            let newMinX = edge + gap
+            shifts[index] = newMinX - bounds[index].minX
+            edge = bounds[index].maxX + shifts[index]
+        }
+        edge = bounds[anchor].minX
+        for index in groups.indices.reversed() where index < anchor {
+            let newMaxX = edge - gap
+            shifts[index] = newMaxX - bounds[index].maxX
+            edge = bounds[index].minX + shifts[index]
+        }
+        var result = strokes
+        for (group, shift) in zip(groups, shifts) where shift != 0 {
+            for index in group { result[index] = strokes[index].map { PagePoint(x: $0.x + shift, y: $0.y) } }
+        }
+        return result
     }
 
     /// The refined strokes (same count and point counts as `strokes`).
@@ -67,7 +119,14 @@ public enum HandwritingRefiner {
             }
         }
 
-        // 3. Onto the ruled line.
+        // 3. Even space between words.
+        if let spacing = options.wordSpacing, spacing > 0 {
+            let sortedYs = result.flatMap { $0 }.map(\.y).sorted()
+            let bodyNow = max(percentile(sortedYs, 0.82) - percentile(sortedYs, 0.2), 4)
+            result = spaceWords(result, body: bodyNow, gap: bodyNow * spacing)
+        }
+
+        // 4. Onto the ruled line.
         let rules = options.ruleYs.sorted()
         let gaps = zip(rules, rules.dropFirst()).map { $1 - $0 }.filter { $0 > 4 }
         if options.snapReach > 0, let gap = gaps.min(),
@@ -159,6 +218,80 @@ public enum HandwritingRefiner {
     }
 }
 
+/// Puts right a misread word that is close to a known term (medical and study vocabulary):
+/// "tachycardla" → "tachycardia". Only words the dictionary does not know are touched, and only
+/// when exactly one term is that close.
+public enum TermCorrector {
+    public static func correct(_ text: String, vocabulary: Set<String>, isKnown: (String) -> Bool) -> String {
+        var result = ""
+        var word = ""
+        func flush() {
+            guard !word.isEmpty else { return }
+            result += fix(word, vocabulary: vocabulary, isKnown: isKnown)
+            word = ""
+        }
+        for character in text {
+            if character.isASCII, character.isLetter {
+                word.append(character)
+            } else {
+                flush()
+                result.append(character)
+            }
+        }
+        flush()
+        return result
+    }
+
+    static func fix(_ word: String, vocabulary: Set<String>, isKnown: (String) -> Bool) -> String {
+        let lower = word.lowercased()
+        guard word.count >= 5, !vocabulary.contains(lower), !isKnown(word) else { return word }
+        let limit = word.count >= 8 ? 2 : 1
+        var best: (term: String, distance: Int)?
+        var tie = false
+        for term in vocabulary where abs(term.count - lower.count) <= limit {
+            let distance = editDistance(lower, term, limit: limit)
+            guard distance <= limit else { continue }
+            if best == nil || distance < best!.distance {
+                best = (term, distance)
+                tie = false
+            } else if distance == best!.distance {
+                tie = true
+            }
+        }
+        guard let best, !tie else { return word }
+        // Keep the writer's capitals.
+        if word.filter(\.isUppercase).count * 2 > word.count { return best.term.uppercased() }
+        if word.first?.isUppercase == true { return best.term.prefix(1).uppercased() + best.term.dropFirst() }
+        return best.term
+    }
+
+    /// Damerau–Levenshtein distance (with swaps of neighbours), stopping early past `limit`.
+    static func editDistance(_ a: String, _ b: String, limit: Int) -> Int {
+        let a = Array(a), b = Array(b)
+        if a.isEmpty { return b.count }
+        if b.isEmpty { return a.count }
+        var previousPrevious = [Int](repeating: 0, count: b.count + 1)
+        var previous = Array(0...b.count)
+        var current = [Int](repeating: 0, count: b.count + 1)
+        for i in 1...a.count {
+            current[0] = i
+            var rowMinimum = current[0]
+            for j in 1...b.count {
+                let cost = a[i - 1] == b[j - 1] ? 0 : 1
+                current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost)
+                if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] {
+                    current[j] = min(current[j], previousPrevious[j - 2] + 1)
+                }
+                rowMinimum = min(rowMinimum, current[j])
+            }
+            if rowMinimum > limit { return limit + 1 }
+            previousPrevious = previous
+            previous = current
+        }
+        return previous[b.count]
+    }
+}
+
 /// Fixes letters and digits that handwriting recognition confuses (b/6, O/0, l/1, S/5, B/8),
 /// using the rest of the word: in a word of letters they are letters, in a number they are
 /// digits. Medical and chemical forms such as B12, T3, H2O, CO2, 5mg and 3D stay as written.
@@ -167,14 +300,33 @@ public enum HandwritingDisambiguator {
         "0": ("o", "O"), "1": ("l", "I"), "5": ("s", "S"), "6": ("b", "b"), "8": ("B", "B")
     ]
     private static let letterToDigit: [Character: Character] = [
-        "o": "0", "O": "0", "l": "1", "I": "1", "|": "1", "s": "5", "S": "5", "b": "6", "B": "8"
+        "o": "0", "O": "0", "l": "1", "I": "1", "|": "1", "s": "5", "S": "5", "b": "6", "B": "8",
+        // A handwritten 4 is often read as y, a 9 as q or g, a 2 as z.
+        "y": "4", "q": "9", "g": "9", "z": "2", "Z": "2"
     ]
+    /// Letters that, standing alone between numbers (or alone on a line), are the digit they look like.
+    private static let loneDigitLookAlikes: [String: String] = ["y": "4", "q": "9", "g": "9", "z": "2", "Z": "2", "O": "0", "o": "0", "S": "5", "s": "5", "b": "6"]
 
     public static func clean(_ text: String) -> String {
         text.components(separatedBy: "\n").map { line in
-            line.split(separator: " ", omittingEmptySubsequences: false).map { cleanToken(String($0)) }
-                .joined(separator: " ")
+            var tokens = line.split(separator: " ", omittingEmptySubsequences: false).map { cleanToken(String($0)) }
+            // "3 y 5" → "3 4 5"; a line that is only "y" was a 4.
+            for index in tokens.indices {
+                guard let digit = loneDigitLookAlikes[tokens[index]] else { continue }
+                let previous = index > 0 ? tokens[index - 1] : nil
+                let next = index + 1 < tokens.count ? tokens[index + 1] : nil
+                let alone = tokens.filter { !$0.isEmpty }.count == 1
+                let besideNumber = [previous, next].contains { $0.map(isNumber) ?? false }
+                let soleLetterIsLetterLike = ["O", "o", "S", "s", "b"].contains(tokens[index])
+                if besideNumber || (alone && !soleLetterIsLetterLike) { tokens[index] = digit }
+            }
+            return tokens.joined(separator: " ")
         }.joined(separator: "\n")
+    }
+
+    private static func isNumber(_ token: String) -> Bool {
+        !token.isEmpty && token.allSatisfy { $0.isNumber || $0 == "." || $0 == "," }
+            && token.contains { $0.isNumber }
     }
 
     static func cleanToken(_ token: String) -> String {
@@ -213,7 +365,7 @@ public enum HandwritingDisambiguator {
     static func keepsAsWritten(_ token: String) -> Bool {
         let units = "mg|mcg|ug|g|kg|ml|mL|L|l|dl|dL|cm|mm|m|km|nm|s|ms|h|hr|hrs|min|d|D|st|nd|rd|th|x|mmol|mol|IU|U|bpm|kcal|cal|Hz|kHz|V|mV|Pa|kPa|K|C|F|mmHg"
         let patterns = [
-            "^[A-Za-z][0-9]+$",
+            "^[A-Z][0-9]+$",
             "^([A-Z][a-z]?([1-9][0-9]*)?)+$",
             "^[0-9]+(\\.[0-9]+)?(\(units))$"
         ]

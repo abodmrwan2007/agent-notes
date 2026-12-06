@@ -129,8 +129,8 @@ struct AcknowledgementsView: View {
                     .foregroundStyle(.secondary)
             }
             Section(header: Text(verbatim: "Handwriting fonts")) {
-                Text(verbatim: "Caveat, Kalam, Patrick Hand, Indie Flower, Shadows Into Light, Gloria Hallelujah, Architects Daughter, Covered By Your Grace, Reenie Beanie, Nothing You Could Do, Cedarville Cursive, Zeyada, Dancing Script, Courgette, Aref Ruqaa, Marhey, Blaka, Vibes, Alkalami. SIL Open Font License 1.1: https://openfontlicense.org")
-                Text(verbatim: "Homemade Apple. Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0")
+                Text(verbatim: "Caveat, Kalam, Patrick Hand, Handlee, Gochi Hand, Indie Flower, Shadows Into Light, Gloria Hallelujah, Architects Daughter, Covered By Your Grace, Short Stack, Neucha, Mali, Annie Use Your Telescope, Sue Ellen Francisco, Reenie Beanie, Nothing You Could Do, Waiting for the Sunrise, Dawning of a New Day, La Belle Aurore, Kristi, Cedarville Cursive, Zeyada, Dancing Script, Courgette, Aref Ruqaa, Ruwudu, Gulzar, Marhey, Alkalami, Vibes, Katibeh, Rakkas, Mirza, Lemonada, Baloo Bhaijaan 2, Blaka. SIL Open Font License 1.1: https://openfontlicense.org")
+                Text(verbatim: "Homemade Apple, Just Another Hand, Rock Salt, Permanent Marker, Schoolbell, Coming Soon, Calligraffitti. Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0")
             }
             Section(header: Text(verbatim: "GRDB.swift")) {
                 Text(verbatim: "Copyright (C) 2015-2025 Gwendal Roué. MIT License.")

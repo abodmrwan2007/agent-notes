@@ -1861,6 +1861,16 @@
         }
       }
     },
+    "Erase one letter of beautified handwriting and write it again: it goes back into the word. Write beside a line and the new word joins it. Settings ▸ Space between words evens the gaps. 32 English and 12 Arabic handwriting fonts, and better reading of medical terms and of 4 and y.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امسح حرفًا من الخط المحسَّن واكتبه من جديد: يرجع داخل الكلمة. اكتب بجانب السطر فتنضم الكلمة الجديدة إليه. الإعدادات ▸ المسافة بين الكلمات تجعل المسافات متساوية. 32 خطًا إنجليزيًا و12 خطًا عربيًا، وقراءة أدق للمصطلحات الطبية وللرقم 4 والحرف y."
+          }
+        }
+      }
+    },
     "Erased %lld strokes": {
       "localizations": {
         "ar": {
@@ -1987,6 +1997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الصفحة الأولى"
+          }
+        }
+      }
+    },
+    "Fix a letter, 44 handwriting fonts": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "صحّح حرفًا، و44 خط يد"
           }
         }
       }
@@ -2987,6 +3007,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ابحث في القاموس"
+          }
+        }
+      }
+    },
+    "Makes the gaps between words even and as wide as you choose, in your own handwriting and in handwriting fonts.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يجعل المسافات بين الكلمات متساوية وبالعرض الذي تختاره، في خط يدك وفي خطوط اليد."
           }
         }
       }
@@ -5417,6 +5447,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "ترتيب حسب"
+          }
+        }
+      }
+    },
+    "Space between words": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المسافة بين الكلمات"
           }
         }
       }

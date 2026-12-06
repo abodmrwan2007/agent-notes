@@ -21,6 +21,13 @@ enum InkToText {
     static let snapKey = "beautify.snap"
     static let modeKey = "beautify.mode"
     static let naturalKey = "beautify.natural"
+    static let wordSpacingKey = "beautify.wordSpacing"
+
+    /// Space between words (Settings): 1 is normal, 0.5 to 2.5.
+    static var wordSpacing: Double {
+        let value = UserDefaults.standard.double(forKey: wordSpacingKey)
+        return value > 0 ? min(max(value, 0.5), 2.5) : 1
+    }
 
     /// What happens to the writing after a pause.
     enum Mode: String, CaseIterable, Identifiable {
@@ -96,7 +103,8 @@ enum InkToText {
             arabic: defaults.string(forKey: arabicFontKey).flatMap(HandwritingFont.init(rawValue:)) ?? HandwritingFont.defaultArabic,
             bold: defaults.bool(forKey: boldKey),
             lineSpacing: spacing > 0 ? spacing : 1,
-            natural: defaults.object(forKey: naturalKey) == nil ? true : defaults.bool(forKey: naturalKey))
+            natural: defaults.object(forKey: naturalKey) == nil ? true : defaults.bool(forKey: naturalKey),
+            wordSpacing: wordSpacing)
     }
 
     /// Same size for all converted writing (nil: follow the size of the handwriting).
@@ -140,8 +148,8 @@ enum InkToText {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "-uiTestInkToTextMock"), arguments.indices.contains(index + 1) {
-            // Through the same letter/digit clean-up as real readings.
-            return HandwritingDisambiguator.clean(arguments[index + 1])
+            // Through the same clean-up as real readings (look-alikes, medical terms).
+            return await TextRecognizer.polish(arguments[index + 1])
         }
         #endif
         let text = try? await TextRecognizer.recognizeHandwriting(image, languages: languageCodes)
@@ -177,11 +185,12 @@ struct WritingAssistSettings: View {
     @AppStorage(InkToText.snapKey) private var snap = InkToText.Snap.standard.rawValue
     @AppStorage(InkToText.modeKey) private var mode = InkToText.Mode.refine.rawValue
     @AppStorage(InkToText.naturalKey) private var natural = true
+    @AppStorage(InkToText.wordSpacingKey) private var wordSpacing = 1.0
 
     private var style: HandwritingStyle {
         HandwritingStyle(latin: HandwritingFont(rawValue: latinFont) ?? HandwritingFont.defaultLatin,
                          arabic: HandwritingFont(rawValue: arabicFont) ?? HandwritingFont.defaultArabic,
-                         bold: bold, lineSpacing: spacing, natural: natural)
+                         bold: bold, lineSpacing: spacing, natural: natural, wordSpacing: wordSpacing)
     }
 
     private var usesFont: Bool { mode == InkToText.Mode.font.rawValue }
@@ -266,6 +275,16 @@ struct WritingAssistSettings: View {
                 Stepper(value: $spacing, in: 0.8...2.0, step: 0.1) {
                     Text("Line spacing") + Text(verbatim: ": \(String(format: "%.1f", spacing))")
                 }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Space between words") + Text(verbatim: ": \(String(format: "%.1f", wordSpacing))×")
+                Slider(value: $wordSpacing, in: 0.5...2.5, step: 0.1) {
+                    Text("Space between words")
+                }
+                .accessibilityIdentifier("beautify.wordSpacing")
+                Text("Makes the gaps between words even and as wide as you choose, in your own handwriting and in handwriting fonts.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Snap strength")

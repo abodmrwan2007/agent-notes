@@ -73,7 +73,7 @@ enum TextRecognizer {
 
     /// Lines of text, top to bottom. Arabic is used when this iPad's Vision supports it.
     static func recognize(_ image: UIImage, languages: [String]? = nil) async throws -> String {
-        let lines = try await candidates(in: image, languages: languages, customWords: [], count: 1)
+        let lines = try await candidates(in: image, languages: languages, customWords: [], count: 1, languageCorrection: true)
         let trimmed = lines.compactMap { $0.first?.string }.joined(separator: "\n")
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw Failure.nothingFound }
@@ -85,13 +85,27 @@ enum TextRecognizer {
     /// that look alike (b/6, O/0, l/1, S/5) are settled from the rest of the word.
     @MainActor
     static func recognizeHandwriting(_ image: UIImage, languages: [String]) async throws -> String {
-        let lines = try await candidates(in: image, languages: languages, customWords: StudyVocabulary.words, count: 3)
+        var lines = try await candidates(in: image, languages: languages, customWords: StudyVocabulary.words,
+                                         count: 3, languageCorrection: true)
+        if lines.isEmpty {
+            // A single letter or number: language correction can make Vision skip it.
+            lines = try await candidates(in: image, languages: languages, customWords: [], count: 3, languageCorrection: false)
+        }
         let text = lines.compactMap { options in
             options.max { score($0.string, confidence: $0.confidence) < score($1.string, confidence: $1.confidence) }
-                .map { HandwritingDisambiguator.clean($0.string) }
-        }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { throw Failure.nothingFound }
-        return text
+                .map(\.string)
+        }.joined(separator: "\n")
+        let polished = polish(text)
+        guard !polished.isEmpty else { throw Failure.nothingFound }
+        return polished
+    }
+
+    /// Letter/digit look-alikes settled from context (b/6, 4/y…), then misread study and medical
+    /// terms put right.
+    @MainActor
+    static func polish(_ text: String) -> String {
+        let cleaned = HandwritingDisambiguator.clean(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        return TermCorrector.correct(cleaned, vocabulary: StudyVocabulary.lowercased, isKnown: isKnownWord)
     }
 
     /// Vision's confidence, plus a bonus for each word the dictionary or the vocabulary knows.
@@ -118,7 +132,7 @@ enum TextRecognizer {
 
     /// For each line (top to bottom), up to `count` readings with Vision's confidence.
     private static func candidates(in image: UIImage, languages: [String]?, customWords: [String],
-                                   count: Int) async throws -> [[(string: String, confidence: Float)]] {
+                                   count: Int, languageCorrection: Bool) async throws -> [[(string: String, confidence: Float)]] {
         guard let cgImage = image.cgImage else { throw Failure.nothingFound }
         return try await withCheckedThrowingContinuation { continuation in
             let request = VNRecognizeTextRequest { request, error in
@@ -139,7 +153,7 @@ enum TextRecognizer {
                 continuation.resume(returning: lines)
             }
             request.recognitionLevel = .accurate
-            request.usesLanguageCorrection = true
+            request.usesLanguageCorrection = languageCorrection
             if !customWords.isEmpty { request.customWords = customWords }
             let supported = (try? request.supportedRecognitionLanguages()) ?? []
             let wanted: [String]

@@ -228,8 +228,9 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
     private var inkSelection: InkSelection?
     private let selectionOverlay = SelectionOverlayView()
     private let selectionMenu = SelectionMenuView()
-    /// Beautified handwriting (text boxes in a handwriting font) the eraser has passed over.
-    private var erasedTextBoxes: (pageID: UUID, ids: Set<UUID>)?
+    /// Letters of beautified handwriting (text boxes in a handwriting font) the eraser has passed
+    /// over: per text box, where its letters are and which ones are erased.
+    private var textErase: TextErase?
     /// Handwriting waiting to be converted to text (Settings ▸ Handwriting to text).
     private var inkToTextPending: (pageID: UUID, dates: [Date])?
     private var inkToTextTimer: Timer?
@@ -1080,8 +1081,12 @@ extension EditorCanvasController {
             var after = current
             after.strokes = remaining
             self.setPageDrawing(after, pageID: pending.pageID, undoTo: current)
-            self.model.placeRecognizedText(text, in: rendered.bounds, pageID: pending.pageID, colorHex: colorHex)
-            self.recordProbe("inkToText \(text)")
+            if let merged = self.model.insertRecognizedText(text, near: rendered.bounds, pageID: pending.pageID) {
+                self.recordProbe("inkToText inserted \(merged)")
+            } else {
+                self.model.placeRecognizedText(text, in: rendered.bounds, pageID: pending.pageID, colorHex: colorHex)
+                self.recordProbe("inkToText \(text)")
+            }
         }
     }
 
@@ -1101,7 +1106,9 @@ extension EditorCanvasController {
             snapReach: InkToText.snap.reach,
             // Letters' body is about half the chosen text size.
             targetBodyHeight: InkToText.unifiedSize.map { $0 * 0.5 },
-            smoothing: 0.35)
+            smoothing: 0.35,
+            // A space between words is about one letter body wide at the normal setting.
+            wordSpacing: InkToText.wordSpacing * 1.1)
         let refined = HandwritingRefiner.refineLines(pagePoints, options: options)
         var replacements: [Date: PKStroke] = [:]
         var largestMove = 0.0
@@ -1328,6 +1335,40 @@ extension EditorCanvasController {
     }
 }
 
+/// One pass of the eraser over beautified text on a page.
+struct TextErase {
+    let pageID: UUID
+    /// The page's objects when the eraser came down.
+    let original: PageObjectLayer
+    /// Where each letter of a text box is drawn (filled in when the eraser reaches the box).
+    var letters: [UUID: [(range: NSRange, rect: CGRect)]] = [:]
+    /// UTF-16 offsets of the erased letters, per text box.
+    var erased: [UUID: Set<Int>] = [:]
+
+    init(pageID: UUID, original: PageObjectLayer) {
+        self.pageID = pageID
+        self.original = original
+    }
+
+    /// The objects with the erased letters taken out (a box left with no letters goes).
+    var result: PageObjectLayer {
+        var layer = original
+        for (id, offsets) in erased where !offsets.isEmpty {
+            guard let text = original.object(id: id)?.text else { continue }
+            let units = Array(text.utf16).enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
+            var remaining = String(decoding: units, as: UTF16.self)
+            while remaining.contains("  ") { remaining = remaining.replacingOccurrences(of: "  ", with: " ") }
+            remaining = remaining.trimmingCharacters(in: .whitespaces)
+            if remaining.isEmpty {
+                _ = layer.remove(id)
+            } else {
+                _ = layer.update(id) { $0.text = remaining }
+            }
+        }
+        return layer
+    }
+}
+
 // MARK: - Lasso selection
 
 /// Ink and page objects chosen with the lasso on one page.
@@ -1447,30 +1488,52 @@ extension EditorCanvasController {
 
     // MARK: Erasing beautified handwriting
 
-    /// The eraser takes away beautified handwriting it touches, like ink.
+    /// The eraser takes away the letters of beautified handwriting it touches, like ink; write
+    /// the letter again and it goes back into the word (see `EditorModel.insertRecognizedText`).
     fileprivate func eraseTextBoxes(under touch: UITouch) {
         let point = touch.location(in: contentView)
         guard let pageView = pageViews.first(where: { $0.frame.contains(point) }) else { return }
         let local = touch.location(in: pageView)
         let pagePoint = PagePoint(x: Double(local.x), y: Double(local.y))
-        let layer = model.objects(for: pageView.pageID)
-        let hits = layer.objects.filter { $0.textStyle != nil && !$0.isLocked && $0.contains(pagePoint) }.map(\.id)
-        guard !hits.isEmpty else { return }
-        if erasedTextBoxes?.pageID != pageView.pageID { erasedTextBoxes = (pageView.pageID, []) }
-        erasedTextBoxes?.ids.formUnion(hits)
+        if textErase?.pageID != pageView.pageID {
+            commitErasedTextBoxes()
+            textErase = TextErase(pageID: pageView.pageID, original: model.objects(for: pageView.pageID))
+        }
+        guard var erase = textErase else { return }
+        var changed = false
+        for object in erase.original.objects where object.textStyle != nil && !object.isLocked {
+            guard object.frame.cgRect.insetBy(dx: -4, dy: -4).contains(local), let text = object.text else { continue }
+            if object.rotation != 0 {
+                // Turned text: the whole box goes.
+                if object.contains(pagePoint) {
+                    erase.erased[object.id] = Set(0..<(text as NSString).length)
+                    changed = true
+                }
+                continue
+            }
+            if erase.letters[object.id] == nil {
+                let style = HandwritingStyle(encoded: object.textStyle) ?? InkToText.style
+                erase.letters[object.id] = style.characterRects(text, size: CGFloat(object.fontSize ?? 18),
+                                                                in: object.frame.cgRect.insetBy(dx: 4, dy: 4))
+            }
+            for letter in erase.letters[object.id] ?? [] where letter.rect.insetBy(dx: -2, dy: -3).contains(local) {
+                let before = erase.erased[object.id, default: []].count
+                erase.erased[object.id, default: []].formUnion(letter.range.location..<(letter.range.location + letter.range.length))
+                changed = changed || erase.erased[object.id, default: []].count != before
+            }
+        }
+        textErase = erase
         // Gone at once on screen; saved when the eraser lifts.
-        var shown = layer
-        for id in erasedTextBoxes?.ids ?? [] { _ = shown.remove(id) }
-        pageView.objectsView?.setLayer(shown)
+        if changed { pageView.objectsView?.setLayer(erase.result) }
     }
 
     fileprivate func commitErasedTextBoxes() {
-        guard let erased = erasedTextBoxes else { return }
-        erasedTextBoxes = nil
-        var layer = model.objects(for: erased.pageID)
-        for id in erased.ids { _ = layer.remove(id) }
-        model.commitObjects(layer, pageID: erased.pageID)
-        recordProbe("eraser removed \(erased.ids.count) text")
+        guard let erase = textErase else { return }
+        textErase = nil
+        let letters = erase.erased.values.reduce(0) { $0 + $1.count }
+        guard letters > 0 else { return }
+        model.commitObjects(erase.result, pageID: erase.pageID)
+        recordProbe("eraser removed \(letters) letters")
     }
 
     // MARK: Showing the selection

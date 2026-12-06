@@ -52,6 +52,20 @@ final class HandwritingRefinerTests: XCTestCase {
         XCTAssertEqual(refined[0].map(\.y).max()!, top[0].map(\.y).max()!, accuracy: 3)
     }
 
+    func testEvensOutTheSpaceBetweenWords() {
+        func bar(_ x: Double) -> [PagePoint] { (0...10).map { PagePoint(x: x, y: 280 + Double($0) * 2) } }
+        // Three words of two letters each; the gaps between words are 10 and 40.
+        let strokes = [bar(100), bar(104), bar(114), bar(118), bar(158), bar(162)]
+        let refined = HandwritingRefiner.refine(strokes, options: .init(snapReach: 0, smoothing: 0, straighten: false, wordSpacing: 1.5))
+        let xs = refined.map { $0[0].x }
+        XCTAssertEqual(xs[0], 100, accuracy: 0.01, "the first word moved")
+        XCTAssertEqual(xs[1] - xs[0], 4, accuracy: 0.01, "letters inside a word moved apart")
+        let firstGap = xs[2] - xs[1], secondGap = xs[4] - xs[3]
+        XCTAssertEqual(firstGap, secondGap, accuracy: 0.01)
+        XCTAssertGreaterThan(firstGap, 10)
+        XCTAssertLessThan(secondGap, 40)
+    }
+
     func testEvensOutTheSize() {
         let big = slopedWord(angle: 0, height: 40)
         let refined = HandwritingRefiner.refine(big, options: .init(snapReach: 0, targetBodyHeight: 20, smoothing: 0))
@@ -75,6 +89,25 @@ final class HandwritingDisambiguatorTests: XCTestCase {
         for kept in ["B12", "T3", "T4", "H2O", "CO2", "CaCl2", "C6H12O6", "5mg", "10cm", "3D", "2nd", "120mmHg", "GH", "3", "Anatomy"] {
             XCTAssertEqual(HandwritingDisambiguator.clean(kept), kept)
         }
+    }
+
+    func testFourReadAsY() {
+        XCTAssertEqual(HandwritingDisambiguator.clean("1y"), "14")
+        XCTAssertEqual(HandwritingDisambiguator.clean("y0"), "40")
+        XCTAssertEqual(HandwritingDisambiguator.clean("3 y 5"), "3 4 5")
+        XCTAssertEqual(HandwritingDisambiguator.clean("y"), "4")
+        XCTAssertEqual(HandwritingDisambiguator.clean("x + y = 7"), "x + y = 7")
+        XCTAssertEqual(HandwritingDisambiguator.clean("yes 5g"), "yes 5g")
+    }
+
+    func testMisreadMedicalTermsArePutRight() {
+        let vocabulary: Set<String> = ["tachycardia", "myocardium", "insulin", "thrombosis"]
+        let known: (String) -> Bool = { ["the", "heart", "normal"].contains($0.lowercased()) }
+        XCTAssertEqual(TermCorrector.correct("the tachycardla", vocabulary: vocabulary, isKnown: known), "the tachycardia")
+        XCTAssertEqual(TermCorrector.correct("Myocardiun, insulln", vocabulary: vocabulary, isKnown: known), "Myocardium, insulin")
+        XCTAssertEqual(TermCorrector.correct("THROMBOSlS", vocabulary: vocabulary, isKnown: known), "THROMBOSIS")
+        // Known words, short words and far-off words stay.
+        XCTAssertEqual(TermCorrector.correct("normal heart cat zebra", vocabulary: vocabulary, isKnown: known), "normal heart cat zebra")
     }
 
     func testArabicIsUntouched() {

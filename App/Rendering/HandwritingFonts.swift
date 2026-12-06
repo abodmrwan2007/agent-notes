@@ -22,23 +22,53 @@ enum HandwritingFont: String, CaseIterable, Identifiable {
     case zeyada
     case dancingscript
     case courgette
-    // Arabic: Ruqaa (everyday handwriting) and hand-drawn styles.
+    case gochihand
+    case handlee
+    case justanotherhand
+    case rocksalt
+    case permanentmarker
+    case schoolbell
+    case sueellenfrancisco
+    case waitingforthesunrise
+    case annieuseyourtelescope
+    case labelleaurore
+    case shortstack
+    case comingsoon
+    case kristi
+    case dawningofanewday
+    case calligraffitti
+    case neucha
+    case mali
+    // Arabic: Ruqaa (everyday handwriting), Nastaliq and hand-drawn styles.
     case arefruqaa
     case marhey
     case blaka
     case vibes
     case alkalami
+    case ruwudu
+    case gulzar
+    case katibeh
+    case rakkas
+    case mirza
+    case lemonada
+    case baloobhaijaan2
 
     var id: String { rawValue }
 
-    var isArabic: Bool { [.arefruqaa, .marhey, .blaka, .vibes, .alkalami].contains(self) }
+    var isArabic: Bool { Self.arabic.contains(self) && self != .typed }
 
     static let latin: [HandwritingFont] = [
-        .caveat, .kalam, .patrickhand, .indieflower, .shadowsintolight, .gloriahallelujah,
-        .architectsdaughter, .coveredbyyourgrace, .reeniebeanie, .nothingyoucoulddo, .homemadeapple,
-        .cedarvillecursive, .zeyada, .dancingscript, .courgette, .typed
+        .caveat, .kalam, .patrickhand, .handlee, .gochihand, .indieflower, .shadowsintolight,
+        .gloriahallelujah, .architectsdaughter, .coveredbyyourgrace, .schoolbell, .comingsoon,
+        .shortstack, .neucha, .mali, .annieuseyourtelescope, .sueellenfrancisco, .justanotherhand,
+        .reeniebeanie, .nothingyoucoulddo, .waitingforthesunrise, .dawningofanewday, .labelleaurore,
+        .kristi, .homemadeapple, .calligraffitti, .rocksalt, .permanentmarker, .cedarvillecursive,
+        .zeyada, .dancingscript, .courgette, .typed
     ]
-    static let arabic: [HandwritingFont] = [.arefruqaa, .marhey, .alkalami, .vibes, .blaka, .typed]
+    static let arabic: [HandwritingFont] = [
+        .arefruqaa, .ruwudu, .gulzar, .marhey, .alkalami, .vibes, .katibeh, .rakkas, .mirza,
+        .lemonada, .baloobhaijaan2, .blaka, .typed
+    ]
 
     static let defaultLatin: HandwritingFont = .caveat
     static let defaultArabic: HandwritingFont = .arefruqaa
@@ -62,6 +92,30 @@ enum HandwritingFont: String, CaseIterable, Identifiable {
         case .zeyada: return "Zeyada"
         case .dancingscript: return "Dancing Script"
         case .courgette: return "Courgette"
+        case .gochihand: return "Gochi Hand"
+        case .handlee: return "Handlee"
+        case .justanotherhand: return "Just Another Hand"
+        case .rocksalt: return "Rock Salt"
+        case .permanentmarker: return "Permanent Marker"
+        case .schoolbell: return "Schoolbell"
+        case .sueellenfrancisco: return "Sue Ellen Francisco"
+        case .waitingforthesunrise: return "Waiting for the Sunrise"
+        case .annieuseyourtelescope: return "Annie Use Your Telescope"
+        case .labelleaurore: return "La Belle Aurore"
+        case .shortstack: return "Short Stack"
+        case .comingsoon: return "Coming Soon"
+        case .kristi: return "Kristi"
+        case .dawningofanewday: return "Dawning of a New Day"
+        case .calligraffitti: return "Calligraffitti"
+        case .neucha: return "Neucha"
+        case .mali: return "Mali"
+        case .ruwudu: return "Ruwudu"
+        case .gulzar: return "Gulzar"
+        case .katibeh: return "Katibeh"
+        case .rakkas: return "Rakkas"
+        case .mirza: return "Mirza"
+        case .lemonada: return "Lemonada"
+        case .baloobhaijaan2: return "Baloo Bhaijaan"
         case .arefruqaa: return "Aref Ruqaa"
         case .marhey: return "Marhey"
         case .blaka: return "Blaka"
@@ -76,8 +130,9 @@ enum HandwritingFont: String, CaseIterable, Identifiable {
     /// Some script fonts are drawn small for their point size; scale them to match the others.
     var sizeFactor: CGFloat {
         switch self {
-        case .reeniebeanie, .zeyada, .cedarvillecursive, .nothingyoucoulddo, .caveat: return 1.2
-        case .homemadeapple: return 0.9
+        case .reeniebeanie, .zeyada, .cedarvillecursive, .nothingyoucoulddo, .caveat, .justanotherhand,
+             .sueellenfrancisco, .waitingforthesunrise, .dawningofanewday, .kristi, .katibeh: return 1.2
+        case .homemadeapple, .rocksalt: return 0.85
         default: return 1
         }
     }
@@ -111,18 +166,21 @@ struct HandwritingStyle: Equatable {
     var lineSpacing: Double = 1
     /// Natural variation: letters sit a little up or down and vary a little in size, as by hand.
     var natural = false
+    /// Space between words: 1 is the font's own space; 0.5 to 3.
+    var wordSpacing: Double = 1
 
     var encoded: String {
-        "latin=\(latin.rawValue);arabic=\(arabic.rawValue);bold=\(bold ? 1 : 0);spacing=\(lineSpacing);natural=\(natural ? 1 : 0)"
+        "latin=\(latin.rawValue);arabic=\(arabic.rawValue);bold=\(bold ? 1 : 0);spacing=\(lineSpacing);natural=\(natural ? 1 : 0);words=\(wordSpacing)"
     }
 
     init(latin: HandwritingFont = HandwritingFont.defaultLatin, arabic: HandwritingFont = HandwritingFont.defaultArabic,
-         bold: Bool = false, lineSpacing: Double = 1, natural: Bool = false) {
+         bold: Bool = false, lineSpacing: Double = 1, natural: Bool = false, wordSpacing: Double = 1) {
         self.latin = latin
         self.arabic = arabic
         self.bold = bold
         self.lineSpacing = lineSpacing
         self.natural = natural
+        self.wordSpacing = wordSpacing
     }
 
     init?(encoded: String?) {
@@ -136,6 +194,7 @@ struct HandwritingStyle: Equatable {
             case "arabic": arabic = HandwritingFont(rawValue: pair[1]) ?? HandwritingFont.defaultArabic
             case "bold": bold = pair[1] == "1"
             case "natural": natural = pair[1] == "1"
+            case "words": wordSpacing = min(max(Double(pair[1]) ?? 1, 0.5), 3)
             case "spacing": lineSpacing = Double(pair[1]) ?? 1
             default: break
             }
@@ -185,6 +244,14 @@ struct HandwritingStyle: Equatable {
     func attributedString(_ text: String, size: CGFloat, color: UIColor) -> NSAttributedString {
         let base = attributes(size: size, color: color)
         let result = NSMutableAttributedString(string: text, attributes: base)
+        if abs(wordSpacing - 1) > 0.01 {
+            // Wider or narrower spaces between words (about a third of the size is one space).
+            let kern = CGFloat(wordSpacing - 1) * size * 0.3
+            let nsText = text as NSString
+            for index in 0..<nsText.length where nsText.character(at: index) == 0x20 {
+                result.addAttribute(.kern, value: kern, range: NSRange(location: index, length: 1))
+            }
+        }
         guard natural else { return result }
         var seed: UInt64 = 0x9E37_79B9_7F4A_7C15
         var location = 0
@@ -198,6 +265,26 @@ struct HandwritingStyle: Equatable {
             let range = NSRange(location: location, length: length)
             result.addAttribute(.baselineOffset, value: CGFloat(first) * size * 0.07, range: range)
             result.addAttribute(.font, value: font(size: size * (1 + CGFloat(second) * 0.1)), range: range)
+        }
+        return result
+    }
+
+    /// Where each character of `text` is drawn inside `rect` (as `PageRenderer` draws it), for
+    /// erasing single letters and writing into a word.
+    func characterRects(_ text: String, size: CGFloat, in rect: CGRect) -> [(range: NSRange, rect: CGRect)] {
+        let storage = NSTextStorage(attributedString: attributedString(text, size: size, color: .black))
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: CGSize(width: rect.width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        var result: [(range: NSRange, rect: CGRect)] = []
+        let nsText = text as NSString
+        nsText.enumerateSubstrings(in: NSRange(location: 0, length: nsText.length), options: .byComposedCharacterSequences) { _, range, _, _ in
+            let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            let box = layout.boundingRect(forGlyphRange: glyphs, in: container)
+            result.append((range, box.offsetBy(dx: rect.minX, dy: rect.minY)))
         }
         return result
     }

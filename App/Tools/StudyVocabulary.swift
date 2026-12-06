@@ -44,6 +44,25 @@ enum StudyVocabulary {
     transcription translation transverse triglyceride ulna ultrasound ureter urethra urine uterus \
     vaccine vagus valve vascular vasoconstriction vasodilation vein venous ventral ventricle \
     ventricular vertebra vertebrae vesicle villi virus vitamin warfarin \
+    acetaminophen adenoma adrenocorticotropic agranulocytosis albuminuria allergen amenorrhea amiodarone \
+    amlodipine anastomosis anesthesia anaesthesia angioplasty anorexia antecubital antipyretic arteriosclerosis \
+    arthritis ascites aspiration atelectasis atorvastatin azotemia bacteremia bilirubinemia bisoprolol \
+    bronchiectasis bronchodilator bursitis cachexia carcinogen cardiomegaly carotid catheter cellulitis \
+    cephalosporin cholecystitis cholecystectomy choledocholithiasis ciprofloxacin claudication clopidogrel \
+    colonoscopy colitis consolidation contraindication cyanotic cystitis defibrillation dehydration dementia \
+    dermatitis diabetic diarrhea diarrhoea diclofenac digoxin diverticulitis dysphagia dysuria echocardiogram \
+    eclampsia electrocardiogram embolus emphysema encephalitis encephalopathy endoscopy enteritis epilepsy \
+    epistaxis erythema erythropoietin esophagitis furosemide gastroenteritis glaucoma glomerulonephritis \
+    gynecology haematuria hematuria hemiplegia heparin hepatomegaly hernia hydrocephalus hyperglycemia \
+    hyperkalemia hypernatremia hyperthyroidism hypokalemia hyponatremia hypothyroidism hypovolemia \
+    immunodeficiency infarct intubation jaundice ketoacidosis laparoscopy laryngitis lesion leukocytosis \
+    lidocaine lisinopril lymphadenopathy lymphoma melanoma metoprolol myocarditis nephrotic neuropathy \
+    obstetrics omeprazole osteomyelitis osteoarthritis otitis palpation palpitation pancreatitis paralysis \
+    paresthesia pathognomonic pericarditis peritonitis pharyngitis phlebitis pleural pneumothorax polyuria \
+    preeclampsia prophylaxis pruritus psoriasis pulmonology pyelonephritis radiograph regurgitation \
+    rheumatoid rhinitis salbutamol sarcoma schizophrenia sclerosis seizure septicemia simvastatin sinusitis \
+    spirometry splenomegaly stenosis streptococcus staphylococcus syncope tamponade tetralogy thrombocytopenia \
+    thyroiditis tonsillitis tuberculosis urticaria vancomycin varicella vasculitis vertigo \
     acceleration amplitude atom calculus coefficient covalent derivative electron entropy equilibrium \
     exponential frequency integral isotope logarithm molarity molecule momentum neutron oxidation \
     photosynthesis polynomial proton reduction stoichiometry titration trigonometry velocity wavelength

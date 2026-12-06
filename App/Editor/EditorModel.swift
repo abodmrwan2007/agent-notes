@@ -554,6 +554,65 @@ final class EditorModel {
     /// Handwriting beautified: a text box in a handwriting font where the writing was, sitting on
     /// the page's ruled lines (Settings: font, size, spacing, snap strength), without leaving the pen.
     /// Called in the same event as the removal of the strokes, so one Undo restores both.
+    /// Writing on or right beside a line of beautified handwriting adds to it: a letter written
+    /// where one was erased goes back into the word, a new word goes at the end with a space.
+    /// Called in the same event as the removal of the strokes, so one Undo restores both.
+    /// Returns the new text of the line, or nil when there is no such line nearby.
+    func insertRecognizedText(_ text: String, near area: CGRect, pageID: UUID) -> String? {
+        var layer = objects(for: pageID)
+        guard let target = layer.objects.last(where: { object in
+            guard object.kind == .text, object.textStyle != nil, object.rotation == 0, !object.isLocked,
+                  let existing = object.text, !existing.isEmpty, !existing.contains("\n") else { return false }
+            let frame = object.frame.cgRect
+            let reach = CGFloat(object.fontSize ?? 18) * 0.8
+            let overlap = min(frame.maxY, area.maxY) - max(frame.minY, area.minY)
+            return overlap >= min(area.height, frame.height) * 0.45
+                && area.maxX >= frame.minX - reach && area.minX <= frame.maxX + reach
+        }), let existing = target.text else { return nil }
+
+        let style = HandwritingStyle(encoded: target.textStyle) ?? InkToText.style
+        let size = CGFloat(target.fontSize ?? 18)
+        let textRect = target.frame.cgRect.insetBy(dx: 4, dy: 4)
+        let letters = style.characterRects(existing, size: size, in: textRect).filter { $0.rect.width > 0 }
+        guard !letters.isEmpty else { return nil }
+        func isArabic(_ range: NSRange) -> Bool {
+            let scalar = (existing as NSString).character(at: range.location)
+            return (0x0600...0x06FF).contains(Int(scalar)) || (0x0750...0x077F).contains(Int(scalar))
+        }
+        // The edge before each letter (in reading order) and after the last one.
+        let edges: [(offset: Int, x: CGFloat)] = letters.map { letter in
+            (letter.range.location, isArabic(letter.range) ? letter.rect.maxX : letter.rect.minX)
+        } + [((existing as NSString).length, isArabic(letters[letters.count - 1].range)
+              ? letters[letters.count - 1].rect.minX : letters[letters.count - 1].rect.maxX)]
+        let written = letters.reduce(CGRect.null) { $0.union($1.rect) }
+        let insertion = edges.min { abs($0.x - area.midX) < abs($1.x - area.midX) }!
+        let outside = area.maxX < written.minX + size * 0.15 || area.minX > written.maxX - size * 0.15
+        let nsExisting = existing as NSString
+        let atEnd = insertion.offset == nsExisting.length, atStart = insertion.offset == 0
+        var piece = text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ")
+        // A word beside the line is a new word; a letter inside a word joins it.
+        if outside, atEnd { piece = " " + piece }
+        if outside, atStart { piece += " " }
+        let merged = TextRecognizer.polish(nsExisting.replacingCharacters(in: NSRange(location: insertion.offset, length: 0), with: piece))
+
+        let measured = style.attributedString(merged, size: size, color: .black).boundingRect(
+            with: CGSize(width: CGFloat(manifest.pages.first { $0.id == pageID }?.size.width ?? 2000), height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin], context: nil)
+        _ = layer.update(target.id) { object in
+            object.text = merged
+            let width = max(object.frame.width, Double(measured.width) + 16)
+            // Arabic lines grow to the left, others to the right.
+            if let first = merged.unicodeScalars.first(where: { $0.properties.isAlphabetic }),
+               (0x0600...0x06FF).contains(Int(first.value)) {
+                object.frame.x = object.frame.maxX - width
+            }
+            object.frame.width = width
+            object.frame.height = max(object.frame.height, Double(measured.height) + 12)
+        }
+        commitObjects(layer, pageID: pageID)
+        return merged
+    }
+
     /// Y of a page's horizontal ruled lines, top to bottom (none on PDF pages and blank paper).
     func ruledLineYs(pageID: UUID) -> [Double] {
         guard let page = manifest.pages.first(where: { $0.id == pageID }), page.pdf == nil else { return [] }
@@ -570,9 +629,9 @@ final class EditorModel {
         let fontSize = min(max(InkToText.unifiedSize ?? handwritingSize, 8), 60)
         let font = style.font(size: CGFloat(fontSize))
         let lineHeight = Double(font.lineHeight) * style.lineSpacing
-        let measured = (text as NSString).boundingRect(
+        let measured = style.attributedString(text, size: CGFloat(fontSize), color: .black).boundingRect(
             with: CGSize(width: page.size.width, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin], attributes: style.attributes(size: CGFloat(fontSize), color: .black), context: nil)
+            options: [.usesLineFragmentOrigin], context: nil)
         let width = min(max(Double(area.width), Double(measured.width) + 16), page.size.width)
         let height = max(lineHeight * Double(lineCount), Double(measured.height)) + 12
         var top = Double(area.minY) - 4

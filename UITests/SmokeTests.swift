@@ -479,6 +479,12 @@ final class SmokeTests: XCTestCase {
         XCTAssertTrue(inkProbe(app).hasPrefix("eraser removed"), "eraser left the text: \(inkProbe(app))")
         app.buttons["Undo"].tap()
         sleep(1)
+        // Writing on the beautified line goes into it instead of making a new box.
+        choosePen(app, "Ballpoint")
+        stroke(app, from: CGVector(dx: 0.38, dy: 0.405), to: CGVector(dx: 0.42, dy: 0.415))
+        sleep(4)
+        XCTAssertTrue(inkProbe(app).hasPrefix("inkToText inserted"), "not written into the line: \(inkProbe(app))")
+        shot("22e2-written-into-line")
         // The beautification settings with a preview of the fonts.
         tap(app, "rail.settings")
         XCTAssertTrue(element(app, "beautify.preview").waitForExistence(timeout: 5), "beautification settings missing")
