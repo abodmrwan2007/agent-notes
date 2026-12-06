@@ -1187,19 +1187,19 @@ enum CoverTape {
 
     @MainActor static var lastTap: (date: Date, point: CGPoint)?
 
-    /// Tape strips are wide monoline strokes at the tape's own opacity.
+    /// Tape strips are monoline strokes at the tape's own opacity (PencilKit's stored point size
+    /// does not tell the tape's width, so it is not used).
     static func state(of stroke: PKStroke) -> State? {
-        guard stroke.ink.inkType == .monoline,
-              let width = stroke.path.first?.size.width, width >= 8 else { return nil }
+        guard stroke.ink.inkType == .monoline else { return nil }
         let alpha = stroke.ink.color.alphaComponent
-        if (0.9...0.99).contains(alpha) { return .covered }
-        if abs(alpha - revealedAlpha) < 0.015 { return .revealed }
+        if abs(alpha - coveredAlpha) < 0.006 { return .covered }
+        if abs(alpha - revealedAlpha) < 0.006 { return .revealed }
         return nil
     }
 
     static func hits(_ stroke: PKStroke, at point: CGPoint) -> Bool {
         guard stroke.renderBounds.insetBy(dx: -8, dy: -8).contains(point) else { return false }
-        let radius = (stroke.path.first?.size.width ?? 20) / 2 + 6
+        let radius = max((stroke.path.first?.size.width ?? 20) / 2, 11) + 6
         return stroke.path.interpolatedPoints(by: .distance(3)).contains { sample in
             let location = sample.location.applying(stroke.transform)
             return hypot(location.x - point.x, location.y - point.y) <= radius
@@ -1251,6 +1251,8 @@ extension EditorCanvasController {
         }), let state = CoverTape.state(of: drawing.strokes[index]) else {
             #if DEBUG
             let strips = drawing.strokes.filter { CoverTape.state(of: $0) != nil }.count
+            // Only when there is tape on the page, so other probes are kept.
+            guard strips > 1 else { return }
             let last = drawing.strokes.last.map { "alpha \(String(format: "%.2f", $0.ink.color.alphaComponent)) width \(Int($0.path.first?.size.width ?? 0)) bounds \(NSCoder.string(for: $0.renderBounds))" } ?? ""
             recordProbe("tape miss strips \(strips) at \(Int(point.x)),\(Int(point.y)) last \(last)")
             #endif
