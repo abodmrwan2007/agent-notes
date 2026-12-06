@@ -111,6 +111,16 @@
         }
       }
     },
+    "A new lasso, smooth curves and colour themes": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديد جديد، أقواس ناعمة، وألوان جديدة"
+          }
+        }
+      }
+    },
     "A new library": {
       "localizations": {
         "ar": {
@@ -881,6 +891,16 @@
         }
       }
     },
+    "Candy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حلوى"
+          }
+        }
+      }
+    },
     "Capsule": {
       "localizations": {
         "ar": {
@@ -1001,12 +1021,12 @@
         }
       }
     },
-    "Circle strokes to select them, then drag to move.": {
+    "Circle or drag across handwriting and text to select them. Drag to move, pull a corner to resize; tap the page to paste.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ارسم دائرة حول الخطوط لتحديدها ثم اسحب لتحريكها."
+            "value": "ارسم دائرة أو اسحب فوق الكتابة والنصوص لتحديدها. اسحب للتحريك، واسحب زاوية لتغيير الحجم، واضغط على الصفحة للصق."
           }
         }
       }
@@ -1227,6 +1247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تخصيص شريط الأدوات"
+          }
+        }
+      }
+    },
+    "Cut": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قص"
           }
         }
       }
@@ -1701,6 +1731,16 @@
         }
       }
     },
+    "Earth": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترابي"
+          }
+        }
+      }
+    },
     "Easy": {
       "localizations": {
         "ar": {
@@ -2117,6 +2157,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "الدوال"
+          }
+        }
+      }
+    },
+    "Galaxy": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مجرة"
           }
         }
       }
@@ -2641,6 +2691,16 @@
         }
       }
     },
+    "Jewels": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جواهر"
+          }
+        }
+      }
+    },
     "Keep the pen on the screen this long at the end of a line, circle, rectangle or triangle to make it perfect. Keep pressing and move to resize or turn it.": {
       "localizations": {
         "ar": {
@@ -2981,6 +3041,16 @@
         }
       }
     },
+    "Metallic": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معدني"
+          }
+        }
+      }
+    },
     "Metalloid": {
       "localizations": {
         "ar": {
@@ -3177,6 +3247,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "تحتاج إلى محتوى دراسي مُراجَع."
+          }
+        }
+      }
+    },
+    "Neon": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نيون"
           }
         }
       }
@@ -3791,12 +3871,32 @@
         }
       }
     },
+    "Paste": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لصق"
+          }
+        }
+      }
+    },
     "Paste your API key": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
             "value": "الصق مفتاح API"
+          }
+        }
+      }
+    },
+    "Pastel": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "باستيل"
           }
         }
       }
@@ -5997,6 +6097,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "أُزيل المفتاح من هذا الآيباد."
+          }
+        }
+      }
+    },
+    "The lasso now selects handwriting and text together: drag to move, pull a corner to resize, and Copy, Cut, Duplicate, Translate or Delete; tap the page to paste. The eraser also removes beautified text. Hold the pen at the end of a curve for a smooth arc that follows the pen, for mind maps. New colour themes in the pen colours: Neon, Galaxy, Jewels, Metallic and more.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أداة التحديد صارت تحدد الكتابة والنصوص معًا: اسحب للتحريك، اسحب زاوية لتغيير الحجم، ونسخ وقص وتكرار وترجمة وحذف؛ واضغط على الصفحة للصق. الممحاة صارت تمسح النص المحسَّن أيضًا. اضغط بالقلم في آخر الخط المنحني ليصير قوسًا ناعمًا يتحرك مع القلم، للخرائط الذهنية. ومجموعات ألوان جديدة للأقلام: نيون ومجرة وجواهر ومعدني وغيرها."
           }
         }
       }

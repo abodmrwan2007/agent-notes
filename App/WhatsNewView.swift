@@ -4,7 +4,7 @@ import SwiftUI
 /// that adds features (when `contentVersion` is raised) and from Settings at any time.
 struct WhatsNewView: View {
     /// Raise when this list gains entries the person should be told about.
-    static let contentVersion = 11
+    static let contentVersion = 12
     static let seenKey = "whatsNewSeen"
 
     @Environment(\.dismiss) private var dismiss
@@ -17,6 +17,8 @@ struct WhatsNewView: View {
     }
 
     private let entries: [Entry] = [
+        Entry(symbol: "lasso", title: "A new lasso, smooth curves and colour themes",
+              detail: "The lasso now selects handwriting and text together: drag to move, pull a corner to resize, and Copy, Cut, Duplicate, Translate or Delete; tap the page to paste. The eraser also removes beautified text. Hold the pen at the end of a curve for a smooth arc that follows the pen, for mind maps. New colour themes in the pen colours: Neon, Galaxy, Jewels, Metallic and more."),
         Entry(symbol: "wand.and.stars", title: "Your handwriting, neater as you write",
               detail: "Settings ▸ Real-time handwriting beautification. Refine my handwriting keeps your own writing and straightens it onto the line, evens its size and smooths it, in any language. Or choose Handwriting font: 20 real handwriting fonts in English and Arabic, with better reading of b and 6, O and 0, and medical terms."),
         Entry(symbol: "eye.slash", title: "Cover tape for studying",

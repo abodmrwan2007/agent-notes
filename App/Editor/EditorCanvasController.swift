@@ -81,6 +81,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         view.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(handleHover)))
         setUpLiveInk()
         setUpCoverTape()
+        setUpSelection()
         view.addSubview(pageProbe)
 
         let center = NotificationCenter.default
@@ -121,6 +122,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
     func apply(tool: PKTool) {
         currentTool = tool
         cancelLiveSession()
+        if model.tool.kind != .lasso { clearSelection() }
         applyInkOwnership()
         for pageView in pageViews {
             pageView.canvas?.tool = tool
@@ -140,6 +142,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
     func setInteraction(_ mode: PageInteraction) {
         guard interaction != mode else { return }
         interaction = mode
+        clearSelection()
         for pageView in pageViews {
             pageView.setInteraction(mode)
         }
@@ -219,6 +222,14 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
     private var defaultPanTouchTypes: [NSNumber] = []
     /// The Translate tool's dashed selection outline while it is being drawn.
     private var marquee: (pageView: PageView, layer: CAShapeLayer, points: [CGPoint])?
+    /// The lasso being drawn (Lasso tool).
+    private var lassoDraft: (pageView: PageView, layer: CAShapeLayer, points: [CGPoint])?
+    /// What the lasso selected: ink and page objects (text boxes, beautified handwriting…) together.
+    private var inkSelection: InkSelection?
+    private let selectionOverlay = SelectionOverlayView()
+    private let selectionMenu = SelectionMenuView()
+    /// Beautified handwriting (text boxes in a handwriting font) the eraser has passed over.
+    private var erasedTextBoxes: (pageID: UUID, ids: Set<UUID>)?
     /// Handwriting waiting to be converted to text (Settings ▸ Handwriting to text).
     private var inkToTextPending: (pageID: UUID, dates: [Date])?
     private var inkToTextTimer: Timer?
@@ -339,6 +350,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
     private func rebuild() {
         isRebuilding = true
         defer { isRebuilding = false }
+        clearSelection()
 
         let anchor = captureAnchor()
         let previousZoom = scrollView.zoomScale
@@ -535,6 +547,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         guard scrollView === self.scrollView, !isRebuilding else { return }
         centerContent()
         updatePageProbe()
+        placeSelectionMenu()
     }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
@@ -550,6 +563,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard scrollView === self.scrollView, !isRebuilding else { return }
         updateVisiblePages()
+        placeSelectionMenu()
     }
 
     // MARK: Apple Pencil
@@ -786,7 +800,8 @@ extension EditorCanvasController {
     /// Translate tool's dashed outline).
     private var engineOwnsInk: Bool {
         guard interaction == .ink, !model.isReadingMode else { return false }
-        if model.tool.kind == .lookup { return true }
+        // The translate outline and the lasso are drawn by this app, not PencilKit.
+        if model.tool.kind == .lookup || model.tool.kind == .lasso { return true }
         guard [.pen, .highlighter].contains(model.tool.kind),
               let style = model.tool.style else { return false }
         return style.effect != .none
@@ -818,6 +833,14 @@ extension EditorCanvasController {
             beginMarquee(touch)
             return
         }
+        if model.tool.kind == .lasso, interaction == .ink, !model.isReadingMode {
+            beginLasso(touch)
+            return
+        }
+        if model.tool.kind == .eraser, interaction == .ink, !model.isReadingMode {
+            eraseTextBoxes(under: touch)
+            return
+        }
         guard writesWithCurrentTool, let spec = BrushSpec.current(model.tool) else { return }
         let point = touch.location(in: contentView)
         guard let pageView = pageViews.first(where: { $0.frame.contains(point) }),
@@ -838,6 +861,17 @@ extension EditorCanvasController {
                 marquee?.points.append(sample.location(in: current.pageView))
             }
             updateMarquee()
+            return
+        }
+        if let draft = lassoDraft {
+            for sample in event.coalescedTouches(for: touch) ?? [touch] {
+                lassoDraft?.points.append(sample.location(in: draft.pageView))
+            }
+            updateLassoPath()
+            return
+        }
+        if model.tool.kind == .eraser {
+            eraseTextBoxes(under: touch)
             return
         }
         guard let session = liveSession, let canvas = session.canvas else { return }
@@ -869,6 +903,16 @@ extension EditorCanvasController {
             let point = touch.location(in: current.pageView)
             marquee?.points.append(point)
             finishMarquee()
+            return
+        }
+        if let draft = lassoDraft {
+            lassoDraft?.points.append(touch.location(in: draft.pageView))
+            finishLasso()
+            return
+        }
+        if model.tool.kind == .eraser {
+            eraseTextBoxes(under: touch)
+            commitErasedTextBoxes()
             return
         }
         guard let session = liveSession, let canvas = session.canvas else { return }
@@ -906,6 +950,9 @@ extension EditorCanvasController {
     private func cancelLiveSession() {
         marquee?.layer.removeFromSuperlayer()
         marquee = nil
+        lassoDraft?.layer.removeFromSuperlayer()
+        lassoDraft = nil
+        commitErasedTextBoxes()
         guard let session = liveSession else { return }
         session.holdTimer?.invalidate()
         liveSession = nil
@@ -1275,5 +1322,390 @@ extension EditorCanvasController {
         model.inkChanged(pageID: pageView.pageID, drawing: after)
         UISelectionFeedbackGenerator().selectionChanged()
         recordProbe(state == .covered ? "tape revealed" : "tape covered")
+    }
+}
+
+// MARK: - Lasso selection
+
+/// Ink and page objects chosen with the lasso on one page.
+struct InkSelection {
+    let pageID: UUID
+    /// Indices into the page's strokes (valid while the stroke count is `strokeCount`).
+    var strokeIndices: [Int]
+    var objectIDs: [UUID]
+    var box: CGRect
+    var strokeCount: Int
+    /// The page's ink when the current drag began (each step starts from it, so nothing drifts).
+    var dragStart: PKDrawing?
+}
+
+/// What was copied with the lasso (kept while the app runs; pasted into any page).
+@MainActor
+enum InkClipboard {
+    static var strokes: [PKStroke] = []
+    static var objects: [PageObject] = []
+    static var box: CGRect = .zero
+    static var documentID: UUID?
+
+    static var isEmpty: Bool { strokes.isEmpty && objects.isEmpty }
+}
+
+extension EditorCanvasController {
+    fileprivate func setUpSelection() {
+        selectionOverlay.onTransform = { [weak self] change, ended, kind in
+            self?.transformSelection(change, ended: ended, kind: kind)
+        }
+        selectionMenu.isHidden = true
+        view.addSubview(selectionMenu)
+        let center = NotificationCenter.default
+        for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
+            center.addObserver(self, selector: #selector(selectionUndone), name: name, object: editorUndoManager)
+        }
+    }
+
+    @objc private func selectionUndone() {
+        clearSelection()
+    }
+
+    // MARK: Drawing the lasso
+
+    fileprivate func beginLasso(_ touch: UITouch) {
+        let point = touch.location(in: contentView)
+        guard let pageView = pageViews.first(where: { $0.frame.contains(point) }), pageView.canvas != nil else { return }
+        let local = touch.location(in: pageView)
+        // On the selection: the selection's own drag handles it.
+        if let selection = inkSelection, selection.pageID == pageView.pageID, selectionOverlay.grabs(local) { return }
+        clearSelection()
+        let layer = CAShapeLayer()
+        let purple = UIColor(red: 0.55, green: 0.30, blue: 0.95, alpha: 1)
+        layer.fillColor = purple.withAlphaComponent(0.07).cgColor
+        layer.strokeColor = purple.cgColor
+        layer.lineWidth = 1.5
+        layer.lineJoin = .round
+        layer.lineDashPattern = [6, 4]
+        pageView.layer.addSublayer(layer)
+        lassoDraft = (pageView, layer, [local])
+        updateLassoPath()
+    }
+
+    fileprivate func updateLassoPath() {
+        guard let draft = lassoDraft, let first = draft.points.first else { return }
+        let path = UIBezierPath()
+        path.move(to: first)
+        for point in draft.points.dropFirst() { path.addLine(to: point) }
+        path.close()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        draft.layer.path = path.cgPath
+        CATransaction.commit()
+    }
+
+    fileprivate func finishLasso() {
+        guard let draft = lassoDraft, let first = draft.points.first, let last = draft.points.last,
+              let canvas = draft.pageView.canvas else { return }
+        lassoDraft = nil
+        draft.layer.removeFromSuperlayer()
+        let pageView = draft.pageView
+        let xs = draft.points.map(\.x), ys = draft.points.map(\.y)
+        let extent = max((xs.max() ?? 0) - (xs.min() ?? 0), (ys.max() ?? 0) - (ys.min() ?? 0))
+        if extent < 10 {
+            // A tap with the lasso: offer Paste there.
+            if !InkClipboard.isEmpty { showPasteMenu(at: last, on: pageView) }
+            return
+        }
+        // A loop selects what it surrounds; a straight drag selects the rectangle it spans.
+        let length = zip(draft.points, draft.points.dropFirst()).reduce(0.0) { $0 + Double(hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y)) }
+        let chord = Double(hypot(last.x - first.x, last.y - first.y))
+        var polygon = draft.points.map { PagePoint(x: Double($0.x), y: Double($0.y)) }
+        if chord > length * 0.6 {
+            let rect = CGRect(x: min(first.x, last.x), y: min(first.y, last.y), width: abs(last.x - first.x), height: abs(last.y - first.y))
+            polygon = [PagePoint(x: rect.minX, y: rect.minY), PagePoint(x: rect.maxX, y: rect.minY),
+                       PagePoint(x: rect.maxX, y: rect.maxY), PagePoint(x: rect.minX, y: rect.maxY)]
+        }
+
+        let drawing = canvas.drawing
+        let strokeIndices = drawing.strokes.indices.filter { index in
+            let stroke = drawing.strokes[index]
+            let points = stroke.path.interpolatedPoints(by: .distance(6)).map { sample -> PagePoint in
+                let location = sample.location.applying(stroke.transform)
+                return PagePoint(x: Double(location.x), y: Double(location.y))
+            }
+            return InkGeometry.lassoContains(polygon, stroke: points)
+        }
+        let layer = model.objects(for: pageView.pageID)
+        let objectIDs = layer.objects.filter { !$0.isLocked && InkGeometry.polygon(polygon, contains: $0.frame.center) }.map(\.id)
+        guard !strokeIndices.isEmpty || !objectIDs.isEmpty else {
+            recordProbe("lasso empty")
+            return
+        }
+        select(strokeIndices: strokeIndices, objectIDs: objectIDs, on: pageView)
+        recordProbe("lasso selected \(strokeIndices.count) strokes \(objectIDs.count) objects")
+    }
+
+    // MARK: Erasing beautified handwriting
+
+    /// The eraser takes away beautified handwriting it touches, like ink.
+    fileprivate func eraseTextBoxes(under touch: UITouch) {
+        let point = touch.location(in: contentView)
+        guard let pageView = pageViews.first(where: { $0.frame.contains(point) }) else { return }
+        let local = touch.location(in: pageView)
+        let pagePoint = PagePoint(x: Double(local.x), y: Double(local.y))
+        let layer = model.objects(for: pageView.pageID)
+        let hits = layer.objects.filter { $0.textStyle != nil && !$0.isLocked && $0.contains(pagePoint) }.map(\.id)
+        guard !hits.isEmpty else { return }
+        if erasedTextBoxes?.pageID != pageView.pageID { erasedTextBoxes = (pageView.pageID, []) }
+        erasedTextBoxes?.ids.formUnion(hits)
+        // Gone at once on screen; saved when the eraser lifts.
+        var shown = layer
+        for id in erasedTextBoxes?.ids ?? [] { _ = shown.remove(id) }
+        pageView.objectsView?.setLayer(shown)
+    }
+
+    fileprivate func commitErasedTextBoxes() {
+        guard let erased = erasedTextBoxes else { return }
+        erasedTextBoxes = nil
+        var layer = model.objects(for: erased.pageID)
+        for id in erased.ids { _ = layer.remove(id) }
+        model.commitObjects(layer, pageID: erased.pageID)
+        recordProbe("eraser removed \(erased.ids.count) text")
+    }
+
+    // MARK: Showing the selection
+
+    private func selectionBox(strokeIndices: [Int], objectIDs: [UUID], drawing: PKDrawing, layer: PageObjectLayer) -> CGRect {
+        var box = CGRect.null
+        for index in strokeIndices where drawing.strokes.indices.contains(index) {
+            box = box.union(drawing.strokes[index].renderBounds)
+        }
+        for id in objectIDs {
+            guard let object = layer.object(id: id) else { continue }
+            let frame = object.frame.cgRect
+            let turned = frame.applying(CGAffineTransform(translationX: frame.midX, y: frame.midY)
+                .rotated(by: CGFloat(object.rotation) * .pi / 180)
+                .translatedBy(x: -frame.midX, y: -frame.midY))
+            box = box.union(turned)
+        }
+        return box
+    }
+
+    private func select(strokeIndices: [Int], objectIDs: [UUID], on pageView: PageView) {
+        guard let canvas = pageView.canvas else { return }
+        let drawing = canvas.drawing
+        let box = selectionBox(strokeIndices: strokeIndices, objectIDs: objectIDs, drawing: drawing,
+                               layer: model.objects(for: pageView.pageID))
+        guard !box.isNull else { return }
+        inkSelection = InkSelection(pageID: pageView.pageID, strokeIndices: strokeIndices, objectIDs: objectIDs,
+                                    box: box, strokeCount: drawing.strokes.count)
+        selectionOverlay.frame = pageView.bounds
+        selectionOverlay.box = box
+        pageView.addSubview(selectionOverlay)
+        UISelectionFeedbackGenerator().selectionChanged()
+        showSelectionMenu()
+    }
+
+    func clearSelection() {
+        guard inkSelection != nil || !selectionMenu.isHidden else { return }
+        inkSelection = nil
+        selectionOverlay.removeFromSuperview()
+        selectionMenu.isHidden = true
+    }
+
+    /// The selection, if the page still has the strokes it was made from.
+    private var validSelection: (selection: InkSelection, pageView: PageView, canvas: PKCanvasView)? {
+        guard let selection = inkSelection,
+              let pageView = pageViews.first(where: { $0.pageID == selection.pageID }),
+              let canvas = pageView.canvas, canvas.drawing.strokes.count == selection.strokeCount else {
+            clearSelection()
+            return nil
+        }
+        return (selection, pageView, canvas)
+    }
+
+    private func showSelectionMenu() {
+        selectionMenu.show([
+            .init(id: "copy", title: String(localized: "Copy"), symbol: "doc.on.doc", isDestructive: false) { [weak self] in self?.copySelection() },
+            .init(id: "cut", title: String(localized: "Cut"), symbol: "scissors", isDestructive: false) { [weak self] in self?.cutSelection() },
+            .init(id: "duplicate", title: String(localized: "Duplicate"), symbol: "plus.square.on.square", isDestructive: false) { [weak self] in self?.duplicateSelection() },
+            .init(id: "translate", title: String(localized: "Translate"), symbol: "translate", isDestructive: false) { [weak self] in self?.translateSelection() },
+            .init(id: "delete", title: String(localized: "Delete"), symbol: "trash", isDestructive: true) { [weak self] in self?.deleteSelection() }
+        ])
+        selectionMenu.isHidden = false
+        view.bringSubviewToFront(selectionMenu)
+        placeSelectionMenu()
+    }
+
+    private func showPasteMenu(at point: CGPoint, on pageView: PageView) {
+        let pageID = pageView.pageID
+        selectionMenu.show([
+            .init(id: "paste", title: String(localized: "Paste"), symbol: "doc.on.clipboard", isDestructive: false) { [weak self] in
+                self?.selectionMenu.isHidden = true
+                self?.paste(at: point, pageID: pageID)
+            }
+        ])
+        selectionMenu.isHidden = false
+        view.bringSubviewToFront(selectionMenu)
+        selectionMenu.place(near: pageView.convert(CGRect(origin: point, size: .zero), to: view), in: view.bounds)
+    }
+
+    fileprivate func placeSelectionMenu() {
+        guard let selection = inkSelection, !selectionMenu.isHidden,
+              let pageView = pageViews.first(where: { $0.pageID == selection.pageID }) else { return }
+        selectionMenu.place(near: pageView.convert(selection.box.insetBy(dx: -6, dy: -6), to: view), in: view.bounds)
+    }
+
+    // MARK: Moving and resizing
+
+    private func transformed(_ drawing: PKDrawing, layer: PageObjectLayer, selection: InkSelection,
+                             by change: CGAffineTransform) -> (PKDrawing, PageObjectLayer) {
+        var drawing = drawing
+        for index in selection.strokeIndices where drawing.strokes.indices.contains(index) {
+            drawing.strokes[index].transform = drawing.strokes[index].transform.concatenating(change)
+        }
+        var layer = layer
+        let scale = Double(hypot(change.a, change.b))
+        for id in selection.objectIDs {
+            _ = layer.update(id) { object in
+                let frame = object.frame.cgRect.applying(change)
+                object.frame = PageRect(x: Double(frame.minX), y: Double(frame.minY),
+                                        width: Double(frame.width), height: Double(frame.height))
+                if let size = object.fontSize { object.fontSize = size * scale }
+                if let width = object.lineWidth { object.lineWidth = width * scale }
+            }
+        }
+        return (drawing, layer)
+    }
+
+    private func transformSelection(_ change: CGAffineTransform, ended: Bool, kind: SelectionOverlayView.Drag) {
+        guard let valid = validSelection else { return }
+        var selection = valid.selection
+        let pageView = valid.pageView, canvas = valid.canvas
+        if !ended { selectionMenu.isHidden = true }
+        if selection.dragStart == nil {
+            selection.dragStart = canvas.drawing
+            inkSelection = selection
+        }
+        // Every step starts from the state before the drag; the model's objects only change at the end.
+        let savedDrawing = selection.dragStart ?? canvas.drawing
+        let savedLayer = model.objects(for: selection.pageID)
+        let (drawing, layer) = transformed(savedDrawing, layer: savedLayer, selection: selection, by: change)
+        guard ended else {
+            pageView.replaceDrawing(drawing)
+            pageView.objectsView?.setLayer(layer)
+            return
+        }
+        selection.dragStart = nil
+        if change != .identity {
+            setPageDrawing(drawing, pageID: selection.pageID, undoTo: savedDrawing)
+            if layer != savedLayer { model.commitObjects(layer, pageID: selection.pageID) }
+            let isMove: Bool
+            if case .move = kind { isMove = true } else { isMove = false }
+            recordProbe(isMove ? "selection moved" : "selection resized")
+        } else {
+            pageView.replaceDrawing(savedDrawing)
+            pageView.objectsView?.setLayer(savedLayer)
+        }
+        var updated = selection
+        updated.box = selection.box.applying(change)
+        updated.strokeCount = drawing.strokes.count
+        inkSelection = updated
+        selectionOverlay.box = updated.box
+        showSelectionMenu()
+    }
+
+    // MARK: Menu actions
+
+    private func copySelection() {
+        guard let (selection, _, canvas) = validSelection else { return }
+        let drawing = canvas.drawing
+        InkClipboard.strokes = selection.strokeIndices.filter { drawing.strokes.indices.contains($0) }.map { drawing.strokes[$0] }
+        let layer = model.objects(for: selection.pageID)
+        InkClipboard.objects = selection.objectIDs.compactMap { layer.object(id: $0) }
+        InkClipboard.box = selection.box
+        InkClipboard.documentID = model.documentID
+        // Other apps get a picture of the handwriting.
+        if !InkClipboard.strokes.isEmpty {
+            var image = UIImage()
+            UITraitCollection(userInterfaceStyle: .light).performAsCurrent {
+                image = PKDrawing(strokes: InkClipboard.strokes).image(from: selection.box.insetBy(dx: -8, dy: -8), scale: 2)
+            }
+            UIPasteboard.general.image = image
+        }
+        recordProbe("selection copied \(InkClipboard.strokes.count) strokes \(InkClipboard.objects.count) objects")
+    }
+
+    private func deleteSelection(probe: Bool = true) {
+        guard let (selection, _, canvas) = validSelection else { return }
+        let before = canvas.drawing
+        var after = before
+        let removed = Set(selection.strokeIndices)
+        after.strokes = before.strokes.enumerated().filter { !removed.contains($0.offset) }.map(\.element)
+        if !removed.isEmpty { setPageDrawing(after, pageID: selection.pageID, undoTo: before) }
+        var layer = model.objects(for: selection.pageID)
+        for id in selection.objectIDs { _ = layer.remove(id) }
+        if !selection.objectIDs.isEmpty { model.commitObjects(layer, pageID: selection.pageID) }
+        clearSelection()
+        if probe { recordProbe("selection deleted") }
+    }
+
+    private func cutSelection() {
+        copySelection()
+        deleteSelection(probe: false)
+        recordProbe("selection cut")
+    }
+
+    private func duplicateSelection() {
+        guard let (selection, _, _) = validSelection else { return }
+        copySelection()
+        paste(at: CGPoint(x: selection.box.midX + 28, y: selection.box.midY + 28), pageID: selection.pageID)
+    }
+
+    /// Puts the copied ink and objects on a page, centred on `point`, and selects them.
+    private func paste(at point: CGPoint, pageID: UUID) {
+        guard !InkClipboard.isEmpty, let pageView = pageViews.first(where: { $0.pageID == pageID }),
+              let canvas = pageView.canvas else { return }
+        let shift = CGAffineTransform(translationX: point.x - InkClipboard.box.midX, y: point.y - InkClipboard.box.midY)
+        let before = canvas.drawing
+        var after = before
+        let firstNew = after.strokes.count
+        for (offset, stroke) in InkClipboard.strokes.enumerated() {
+            var copy = stroke
+            copy.transform = stroke.transform.concatenating(shift)
+            // A new stroke of its own (handwriting tools tell strokes apart by this date).
+            copy.path = PKStrokePath(controlPoints: Array(stroke.path), creationDate: Date().addingTimeInterval(Double(offset) * 0.001))
+            after.strokes.append(copy)
+        }
+        var layer = model.objects(for: pageID)
+        var newIDs: [UUID] = []
+        for object in InkClipboard.objects {
+            // Pictures live in their own notebook's files.
+            if object.kind == .image, InkClipboard.documentID != model.documentID { continue }
+            var copy = object
+            copy.id = UUID()
+            let frame = object.frame.cgRect.applying(shift)
+            copy.frame = PageRect(x: Double(frame.minX), y: Double(frame.minY), width: Double(frame.width), height: Double(frame.height))
+            layer.add(copy)
+            newIDs.append(copy.id)
+        }
+        if after.strokes.count > firstNew { setPageDrawing(after, pageID: pageID, undoTo: before) }
+        if !newIDs.isEmpty { model.commitObjects(layer, pageID: pageID) }
+        let newIndices = Array(firstNew..<after.strokes.count)
+        clearSelection()
+        select(strokeIndices: newIndices, objectIDs: newIDs, on: pageView)
+        recordProbe("selection pasted \(newIndices.count) strokes \(newIDs.count) objects")
+    }
+
+    private func translateSelection() {
+        guard let (selection, _, _) = validSelection else { return }
+        let layer = model.objects(for: selection.pageID)
+        let texts = selection.objectIDs.compactMap { layer.object(id: $0)?.text }.filter { !$0.isEmpty }
+        let screen = screenRect(of: selection.box, onPage: selection.pageID)
+        if selection.strokeIndices.isEmpty, !texts.isEmpty {
+            // Typed or beautified text: translate it as it is, no reading needed.
+            model.translation = TranslationRequest(text: texts.joined(separator: "\n"), pageID: selection.pageID,
+                                                   area: selection.box, screenRect: screen)
+        } else {
+            model.translateArea(selection.box, pageID: selection.pageID, screenRect: screen)
+        }
+        recordProbe("selection translate")
     }
 }

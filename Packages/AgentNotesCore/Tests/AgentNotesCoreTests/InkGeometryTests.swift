@@ -130,16 +130,70 @@ final class InkGeometryTests: XCTestCase {
             return PagePoint(x: 50 + t * 25 + 12 * cos(t * 2.4), y: 100 + 14 * sin(t * 2.4))
         }
         XCTAssertNil(InkGeometry.recognizeShape(scribble))
-        // A "U" shape: open, not a line.
-        let u = (0...40).map { index -> PagePoint in
-            let angle = Double(index) / 40 * .pi
-            return PagePoint(x: 200 - 60 * cos(angle), y: 100 + 80 * sin(angle))
+        // An "S": bends both ways, so it is not one curve.
+        let s = (0...60).map { index -> PagePoint in
+            let t = Double(index) / 60
+            return PagePoint(x: 100 + 200 * t, y: 200 + 40 * sin(t * 2 * .pi))
         }
-        XCTAssertNil(InkGeometry.recognizeShape(u))
+        XCTAssertNil(InkGeometry.recognizeShape(s))
         // A dot.
         XCTAssertNil(InkGeometry.recognizeShape([PagePoint(x: 1, y: 1), PagePoint(x: 2, y: 2)]))
         // Two loops around the same circle: not a single clean shape.
         XCTAssertNil(InkGeometry.recognizeShape(handEllipse(cx: 200, cy: 200, rx: 80, ry: 80, count: 120, overshoot: 2 * .pi)))
+    }
+
+    /// A hand-drawn arc of `sweep` radians on a circle, slightly wobbly.
+    private func handArc(radius: Double, sweep: Double, count: Int = 50) -> [PagePoint] {
+        (0...count).map { index in
+            let angle = Double(index) / Double(count) * sweep + .pi
+            let wobble = 1.5 * sin(Double(index) * 1.7)
+            return PagePoint(x: 300 + (radius + wobble) * cos(angle), y: 300 + (radius + wobble) * sin(angle))
+        }
+    }
+
+    func testQuarterAndHalfCirclesBecomeSmoothCurves() {
+        guard case .arc(_, _, let quarter)? = InkGeometry.recognizeShape(handArc(radius: 150, sweep: .pi / 2), minimumSize: 24) else {
+            return XCTFail("quarter circle not recognized")
+        }
+        XCTAssertEqual(abs(quarter), 0.207, accuracy: 0.03)
+        guard case .arc(_, _, let half)? = InkGeometry.recognizeShape(handArc(radius: 120, sweep: .pi), minimumSize: 24) else {
+            return XCTFail("half circle not recognized")
+        }
+        XCTAssertEqual(abs(half), 0.5, accuracy: 0.05)
+    }
+
+    func testArcOutlinePassesThroughItsEndsAndBulge() {
+        let from = PagePoint(x: 100, y: 100), to = PagePoint(x: 300, y: 100)
+        for bulge in [0.2, -0.2, 0.5, -0.6] {
+            let outline = RecognizedShape.arc(from: from, to: to, bulge: bulge).outline()
+            XCTAssertEqual(outline.first!.x, from.x, accuracy: 0.5)
+            XCTAssertEqual(outline.first!.y, from.y, accuracy: 0.5)
+            XCTAssertEqual(outline.last!.x, to.x, accuracy: 0.5)
+            XCTAssertEqual(outline.last!.y, to.y, accuracy: 0.5)
+            // The farthest point from the chord is bulge × chord away.
+            let deepest = outline.map { abs($0.y - 100) }.max()!
+            XCTAssertEqual(deepest, abs(bulge) * 200, accuracy: 2, "bulge \(bulge)")
+        }
+    }
+
+    func testHeldArcFollowsThePenAndKeepsItsRoundness() {
+        let shape = RecognizedShape.arc(from: PagePoint(x: 100, y: 100), to: PagePoint(x: 300, y: 100), bulge: 0.3)
+        let moved = InkGeometry.adjustedOutline(shape, grab: PagePoint(x: 300, y: 100), current: PagePoint(x: 100, y: 400))
+        XCTAssertEqual(moved.first!.x, 100, accuracy: 0.5)
+        XCTAssertEqual(moved.last!.x, 100, accuracy: 0.5)
+        XCTAssertEqual(moved.last!.y, 400, accuracy: 0.5)
+        let deepest = moved.map { abs($0.x - 100) }.max()!
+        XCTAssertEqual(deepest, 0.3 * 300, accuracy: 3)
+    }
+
+    func testLassoPicksStrokesMostlyInside() {
+        let lasso = [PagePoint(x: 0, y: 0), PagePoint(x: 100, y: 0), PagePoint(x: 100, y: 100), PagePoint(x: 0, y: 100)]
+        XCTAssertTrue(InkGeometry.polygon(lasso, contains: PagePoint(x: 50, y: 50)))
+        XCTAssertFalse(InkGeometry.polygon(lasso, contains: PagePoint(x: 150, y: 50)))
+        let inside = (0...10).map { PagePoint(x: 10 + Double($0) * 5, y: 40) }
+        let mostlyOutside = (0...10).map { PagePoint(x: 80 + Double($0) * 10, y: 40) }
+        XCTAssertTrue(InkGeometry.lassoContains(lasso, stroke: inside))
+        XCTAssertFalse(InkGeometry.lassoContains(lasso, stroke: mostlyOutside))
     }
 
     func testOutlines() {

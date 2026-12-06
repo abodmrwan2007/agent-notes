@@ -539,9 +539,61 @@ struct PenStrokeSample: View {
 /// The big colour grid, with a custom colour at the end.
 struct ColorGrid: View {
     @Binding var selection: UIColor
+    @AppStorage("colorTheme") private var themeName = ColorTheme.neon.rawValue
+
+    private var theme: ColorTheme { ColorTheme(rawValue: themeName) ?? .neon }
 
     var body: some View {
         VStack(spacing: 8) {
+            // Colour themes: pick a set, then one of its colours.
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(ColorTheme.allCases) { choice in
+                        let chosen = choice == theme
+                        Button {
+                            themeName = choice.rawValue
+                        } label: {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(LinearGradient(colors: choice.colors.prefix(5).map { Color(uiColor: $0) },
+                                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                                    .frame(width: 14, height: 14)
+                                Text(choice.title).font(.caption.weight(.semibold))
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(chosen ? Vivid.purple.opacity(0.18) : Color(white: 0.5).opacity(0.10)))
+                            .overlay(Capsule().strokeBorder(chosen ? Vivid.purple : .clear, lineWidth: 1.5))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("color.theme.\(choice.rawValue)")
+                    }
+                }
+            }
+            HStack(spacing: 6) {
+                ForEach(Array(theme.colors.enumerated()), id: \.offset) { index, color in
+                    let isChosen = color.isClose(to: selection)
+                    Button {
+                        selection = color
+                    } label: {
+                        Circle()
+                            .fill(Color(uiColor: color))
+                            .shadow(color: theme == .neon ? Color(uiColor: color).opacity(0.8) : .clear, radius: 4)
+                            .overlay(Circle().strokeBorder(Color.white.opacity(isChosen ? 1 : 0), lineWidth: 2.5))
+                            .overlay(Circle().strokeBorder(Color.black.opacity(0.12), lineWidth: 0.5))
+                            .frame(width: 30, height: 30)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Color")
+                    .accessibilityIdentifier("color.swatch.\(index)")
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                }
+            }
+            .padding(.vertical, 8)
+            .padding(.horizontal, 6)
+            .background(RoundedRectangle(cornerRadius: 16).fill(theme == .neon || theme == .galaxy
+                                                                 ? Color(white: 0.12) : Color(white: 0.5).opacity(0.10)))
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 14), spacing: 6) {
                 ForEach(Array(ToolState.paletteGrid.enumerated()), id: \.offset) { _, color in
                     let isChosen = color.isClose(to: selection)

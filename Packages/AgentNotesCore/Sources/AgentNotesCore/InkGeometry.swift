@@ -20,11 +20,16 @@ public enum RecognizedShape: Equatable, Sendable {
     case rectangle(PageRect)
     /// Three corners in drawing order.
     case triangle(PagePoint, PagePoint, PagePoint)
+    /// A smooth curve (part of a circle) from `from` to `to`. `bulge` is how far the middle of
+    /// the curve stands off the straight line between the ends, as a fraction of that line's
+    /// length (positive: to the left when going from `from` to `to`; 0.5 is a half circle).
+    case arc(from: PagePoint, to: PagePoint, bulge: Double)
 
-    /// The middle of the shape (a line's start: it pivots around where it began).
+    /// The middle of the shape (a line's or curve's start: it pivots around where it began).
     public var center: PagePoint {
         switch self {
         case .line(let from, _): return from
+        case .arc(let from, _, _): return from
         case .ellipse(let center, _, _): return center
         case .rectangle(let rect): return PagePoint(x: rect.x + rect.width / 2, y: rect.y + rect.height / 2)
         case .triangle(let a, let b, let c): return PagePoint(x: (a.x + b.x + c.x) / 3, y: (a.y + b.y + c.y) / 3)
@@ -38,6 +43,7 @@ public enum RecognizedShape: Equatable, Sendable {
         case .ellipse(_, let rx, let ry): return abs(rx - ry) < 0.5 ? "circle" : "ellipse"
         case .rectangle: return "rectangle"
         case .triangle: return "triangle"
+        case .arc: return "arc"
         }
     }
 
@@ -63,7 +69,41 @@ public enum RecognizedShape: Equatable, Sendable {
             ], pointsPerSide: pointsPerSide)
         case .triangle(let a, let b, let c):
             return Self.polygon([a, b, c], pointsPerSide: pointsPerSide)
+        case .arc(let from, let to, let bulge):
+            return Self.arcPoints(from: from, to: to, bulge: bulge, count: pointsPerSide * 3)
         }
+    }
+
+    /// Points along a circular arc from `from` to `to` whose middle stands `bulge` × the chord
+    /// off the chord (to the left of the direction of travel when positive).
+    static func arcPoints(from: PagePoint, to: PagePoint, bulge: Double, count: Int) -> [PagePoint] {
+        let dx = to.x - from.x, dy = to.y - from.y
+        let chord = (dx * dx + dy * dy).squareRoot()
+        guard chord > 0.5, abs(bulge) > 0.01 else {
+            return RecognizedShape.line(from: from, to: to).outline(pointsPerSide: count)
+        }
+        // Central angle from chord c and sagitta s: θ = 4·atan(2s/c).
+        let theta = 4 * atan(2 * bulge)
+        let radius = chord / (2 * sin(abs(theta) / 2))
+        // The centre lies on the chord's perpendicular, on the side away from the bulge when the
+        // arc is less than a half circle.
+        let mid = PagePoint(x: (from.x + to.x) / 2, y: (from.y + to.y) / 2)
+        // Left normal of the direction of travel (y grows downward on the page, so "left" is (dy, -dx)).
+        let nx = dy / chord, ny = -dx / chord
+        let sagitta = bulge * chord
+        let offset = radius - abs(sagitta)
+        let side: Double = bulge > 0 ? -1 : 1
+        let center = PagePoint(x: mid.x + nx * offset * side, y: mid.y + ny * offset * side)
+        let start = atan2(from.y - center.y, from.x - center.x)
+        // Go the way that passes the bulge's middle.
+        let apex = PagePoint(x: mid.x + nx * sagitta, y: mid.y + ny * sagitta)
+        func point(_ angle: Double) -> PagePoint {
+            PagePoint(x: center.x + radius * cos(angle), y: center.y + radius * sin(angle))
+        }
+        let forward = InkGeometry.distance(point(start + abs(theta) / 2), apex)
+        let backward = InkGeometry.distance(point(start - abs(theta) / 2), apex)
+        let sweep = forward <= backward ? abs(theta) : -abs(theta)
+        return (0...count).map { step in point(start + sweep * Double(step) / Double(count)) }
     }
 
     private static func polygon(_ corners: [PagePoint], pointsPerSide: Int) -> [PagePoint] {
@@ -121,8 +161,13 @@ public enum InkGeometry {
             }
         }
 
+        // Open curve (mind-map branches): the stroke follows part of a circle.
+        if chord > max(16, length * 0.18) {
+            return arcFit(points, chord: chord, length: length, minimumSize: minimumSize)
+        }
+
         // Closed shapes: the ends meet and the stroke goes around once.
-        guard points.count >= 8, chord <= max(16, length * 0.18) else { return nil }
+        guard points.count >= 8 else { return nil }
         let xs = points.map(\.x)
         let ys = points.map(\.y)
         guard let minX = xs.min(), let maxX = xs.max(), let minY = ys.min(), let maxY = ys.max() else { return nil }
@@ -172,6 +217,30 @@ public enum InkGeometry {
         return nil
     }
 
+    /// A curve when the stroke stays close to one circle through its ends and its farthest point
+    /// from the chord. S-shapes, zigzags and handwriting do not fit one circle and give nil.
+    static func arcFit(_ points: [PagePoint], chord: Double, length: Double, minimumSize: Double) -> RecognizedShape? {
+        guard points.count >= 8, chord >= minimumSize, let first = points.first, let last = points.last else { return nil }
+        let dx = last.x - first.x, dy = last.y - first.y
+        let nx = dy / chord, ny = -dx / chord
+        // Signed distance from the chord (same side convention as `RecognizedShape.arc`).
+        let offsets = points.map { ($0.x - first.x) * nx + ($0.y - first.y) * ny }
+        guard let deepest = offsets.max(by: { abs($0) < abs($1) }) else { return nil }
+        // Every point bulges the same way (no S-curve).
+        let sameSide = offsets.filter { $0 * deepest < -max(3, chord * 0.04) }.isEmpty
+        guard sameSide, abs(deepest) >= max(6, chord * 0.1) else { return nil }
+        let bulge = deepest / chord
+        guard abs(bulge) <= 0.75 else { return nil }
+        let ideal = RecognizedShape.arc(from: first, to: last, bulge: bulge)
+        let outline = ideal.outline(pointsPerSide: 20)
+        // The stroke stays near the ideal curve, and covers about its length (one pass).
+        let idealLength = pathLength(outline)
+        guard length <= idealLength * 1.25, length >= idealLength * 0.8 else { return nil }
+        let error = points.map { point in outline.map { distance($0, point) }.min() ?? .infinity }
+            .reduce(0, +) / Double(points.count)
+        return error <= max(3.5, chord * 0.045) ? ideal : nil
+    }
+
     /// The best triangle through three far-apart points of the stroke, and how far (as a fraction
     /// of the shape's short side) the stroke strays from its sides on average.
     static func triangleFit(_ points: [PagePoint], small: Double, boxArea: Double)
@@ -204,6 +273,10 @@ public enum InkGeometry {
         if case .line(let from, _) = shape {
             return RecognizedShape.line(from: from, to: current).outline()
         }
+        if case .arc(let from, _, let bulge) = shape {
+            // The curve's end follows the pen and keeps its roundness.
+            return RecognizedShape.arc(from: from, to: current, bulge: bulge).outline()
+        }
         let center = shape.center
         let gx = grab.x - center.x, gy = grab.y - center.y
         let vx = current.x - center.x, vy = current.y - center.y
@@ -219,6 +292,31 @@ public enum InkGeometry {
             let dy = (point.y - center.y) * scale
             return PagePoint(x: center.x + dx * cosine - dy * sine, y: center.y + dx * sine + dy * cosine)
         }
+    }
+
+    // MARK: Lasso selection
+
+    /// Whether `point` lies inside the closed polygon `polygon` (even-odd rule).
+    public static func polygon(_ polygon: [PagePoint], contains point: PagePoint) -> Bool {
+        guard polygon.count >= 3 else { return false }
+        var inside = false
+        var j = polygon.count - 1
+        for i in polygon.indices {
+            let a = polygon[i], b = polygon[j]
+            if (a.y > point.y) != (b.y > point.y),
+               point.x < (b.x - a.x) * (point.y - a.y) / (b.y - a.y) + a.x {
+                inside.toggle()
+            }
+            j = i
+        }
+        return inside
+    }
+
+    /// A stroke counts as lassoed when most of it (more than half its points) is inside.
+    public static func lassoContains(_ polygon: [PagePoint], stroke: [PagePoint]) -> Bool {
+        guard !stroke.isEmpty else { return false }
+        let inside = stroke.filter { self.polygon(polygon, contains: $0) }.count
+        return Double(inside) / Double(stroke.count) > 0.5
     }
 
     // MARK: Scribble to erase

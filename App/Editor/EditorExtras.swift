@@ -237,7 +237,7 @@ struct ContextBar: View {
                 ObjectOptions(model: model)
             })
         case .lasso:
-            return AnyView(hint("Circle strokes to select them, then drag to move.", symbol: "lasso", tint: Vivid.purple))
+            return AnyView(hint("Circle or drag across handwriting and text to select them. Drag to move, pull a corner to resize; tap the page to paste.", symbol: "lasso", tint: Vivid.purple))
         case .lookup:
             let text: LocalizedStringKey = translateMode == "rect" ? "Drag across text to translate it. Tap the tool again for languages." : "Draw around text to translate it. Tap the tool again for languages."
             return AnyView(hint(text, symbol: "translate", tint: Vivid.teal))

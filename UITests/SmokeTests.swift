@@ -471,6 +471,14 @@ final class SmokeTests: XCTestCase {
         shot("22f-handwriting-back-after-undo")
         app.buttons["Redo"].tap()
         sleep(1)
+        // The eraser takes the beautified text away like ink; Undo brings it back.
+        tap(app, "tool.eraser")
+        sleep(1)
+        stroke(app, from: CGVector(dx: 0.25, dy: 0.41), to: CGVector(dx: 0.70, dy: 0.42))
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("eraser removed 1 text"), "eraser left the text: \(inkProbe(app))")
+        app.buttons["Undo"].tap()
+        sleep(1)
         // The beautification settings with a preview of the fonts.
         tap(app, "rail.settings")
         XCTAssertTrue(element(app, "beautify.preview").waitForExistence(timeout: 5), "beautification settings missing")
@@ -517,6 +525,80 @@ final class SmokeTests: XCTestCase {
         app.buttons["Undo"].tap()
         sleep(1)
         shot("22k-refine-undo")
+    }
+
+    /// Lasso: beautified text and ink are selected together; move, resize, duplicate, copy and
+    /// paste, delete. Also the colour themes of the pen panel.
+    func test4h_lassoSelection() {
+        continueAfterFailure = true
+        let app = launch(language: "en", extraArguments: [
+            "-inkToText.enabled", "YES", "-inkToText.delay", "0.8", "-beautify.mode", "font",
+            "-uiTestInkToTextMock", "Lasso me"
+        ])
+        tap(app, "library.card", timeout: 15)
+        XCTAssertTrue(element(app, "editor.back").waitForExistence(timeout: 15))
+        sleep(2)
+        // Handwriting that becomes a beautified text box…
+        choosePen(app, "Ballpoint")
+        stroke(app, from: CGVector(dx: 0.30, dy: 0.30), to: CGVector(dx: 0.52, dy: 0.31))
+        sleep(3)
+        XCTAssertTrue(inkProbe(app).hasPrefix("inkToText Lasso me"), "no text box: \(inkProbe(app))")
+        // …and ink (tape is never converted).
+        choosePen(app, "Tape")
+        stroke(app, from: CGVector(dx: 0.30, dy: 0.37), to: CGVector(dx: 0.52, dy: 0.37))
+        sleep(1)
+
+        // A straight drag with the lasso selects the rectangle it spans.
+        tap(app, "tool.lasso")
+        sleep(1)
+        stroke(app, from: CGVector(dx: 0.22, dy: 0.25), to: CGVector(dx: 0.70, dy: 0.43))
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("lasso selected 1 strokes 1 objects"), "lasso: \(inkProbe(app))")
+        XCTAssertTrue(element(app, "selection.copy").waitForExistence(timeout: 3), "selection menu missing")
+        shot("23a-lasso-selected")
+
+        // Move: drag from the middle of the selection.
+        var box = element(app, "selection.box").frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        origin.withOffset(CGVector(dx: box.midX, dy: box.midY))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: box.midX + 40, dy: box.midY + 160)))
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("selection moved"), "move: \(inkProbe(app))")
+        // Resize: pull the bottom-right corner.
+        box = element(app, "selection.box").frame
+        origin.withOffset(CGVector(dx: box.maxX - 2, dy: box.maxY - 2))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: box.maxX + 120, dy: box.maxY + 60)))
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("selection resized"), "resize: \(inkProbe(app))")
+        shot("23b-lasso-moved-resized")
+
+        tap(app, "selection.duplicate")
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("selection pasted 1 strokes 1 objects"), "duplicate: \(inkProbe(app))")
+        tap(app, "selection.copy")
+        sleep(1)
+        // A tap on an empty part of the page offers Paste.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.85)).tap()
+        sleep(1)
+        tap(app, "selection.paste", timeout: 3)
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("selection pasted"), "paste: \(inkProbe(app))")
+        shot("23c-lasso-pasted")
+        tap(app, "selection.delete")
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("selection deleted"), "delete: \(inkProbe(app))")
+
+        // Colour themes in the pen panel.
+        tap(app, "tool.pen")
+        if !element(app, "color.theme.galaxy").waitForExistence(timeout: 3) { tap(app, "tool.pen") }
+        if element(app, "color.theme.galaxy").waitForExistence(timeout: 3) {
+            tap(app, "color.theme.galaxy")
+            sleep(1)
+            shot("23d-colour-themes")
+        } else {
+            XCTFail("colour themes missing")
+        }
+        dismissPopover(app)
     }
 
     /// Cover tape: the Tape pen covers writing; a finger tap reveals it, another tap covers it.

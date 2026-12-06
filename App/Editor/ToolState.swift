@@ -252,6 +252,46 @@ enum EraserMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// Themed colour sets for pens (like CollaNote's colour packs): bold, unusual and pretty colours
+/// beside the plain colour grid.
+enum ColorTheme: String, CaseIterable, Identifiable {
+    case neon, candy, pastel, ocean, sunset, forest, galaxy, jewel, metallic, earth
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .neon: return "Neon"
+        case .candy: return "Candy"
+        case .pastel: return "Pastel"
+        case .ocean: return "Ocean"
+        case .sunset: return "Sunset"
+        case .forest: return "Forest"
+        case .galaxy: return "Galaxy"
+        case .jewel: return "Jewels"
+        case .metallic: return "Metallic"
+        case .earth: return "Earth"
+        }
+    }
+
+    var hexes: [String] {
+        switch self {
+        case .neon: return ["FF2E93", "FF6B00", "FFE600", "39FF14", "00FFC6", "00E5FF", "2979FF", "B026FF", "FF00F5", "FF1744"]
+        case .candy: return ["FF5C8A", "FF8FAB", "FFB347", "FFD93D", "7AE582", "4DD4C6", "5BC0FF", "8E7CFF", "D16BFF", "FF6FD8"]
+        case .pastel: return ["F8B4C4", "FFC9A9", "FFE5A0", "C8F0B4", "A8E6CF", "A0E7E5", "B4D4FF", "C9B6F2", "E7C6FF", "F5C2E7"]
+        case .ocean: return ["03045E", "023E8A", "0077B6", "0096C7", "00B4D8", "48CAE4", "1B9AAA", "06D6A0", "118AB2", "073B4C"]
+        case .sunset: return ["3D0C45", "6A0572", "AB2346", "D7263D", "F46036", "FF7B00", "FF9F1C", "FFBF69", "E85D75", "C33C54"]
+        case .forest: return ["1B4332", "2D6A4F", "40916C", "52B788", "74C69D", "386641", "6A994E", "A7C957", "606C38", "283618"]
+        case .galaxy: return ["10002B", "240046", "3C096C", "5A189A", "7B2CBF", "9D4EDD", "C77DFF", "3F37C9", "4361EE", "F72585"]
+        case .jewel: return ["9B111E", "E0115F", "0F52BA", "50C878", "9966CC", "FFC87C", "008080", "E34234", "1C2541", "B76E79"]
+        case .metallic: return ["D4AF37", "C0C0C0", "B76E79", "B87333", "CD7F32", "E5E4E2", "8C7853", "71706E", "AA8C66", "4A4A4A"]
+        case .earth: return ["6F4E37", "8B5E3C", "A0522D", "C19A6B", "D2B48C", "556B2F", "708238", "BC6C25", "DDA15E", "3E2723"]
+        }
+    }
+
+    var colors: [UIColor] { hexes.map { UIColor(hex: $0) } }
+}
+
 /// A saved pen (type, colour, thickness, opacity) shown on the right edge of the editor.
 struct PenPreset: Codable, Hashable, Identifiable {
     var id = UUID()
