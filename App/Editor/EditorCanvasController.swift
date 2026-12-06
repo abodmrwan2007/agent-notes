@@ -880,6 +880,11 @@ extension EditorCanvasController {
         }
         guard session.owner == .engine, let pageView = session.pageView else {
             recordProbe("pencilkit freehand")
+            // A finger tap may be on cover tape.
+            if touch.type == .direct, let pageView = session.pageView, let first = session.samples.first?.location,
+               session.samples.allSatisfy({ hypot($0.location.x - first.x, $0.location.y - first.y) < 12 }) {
+                requestCoverToggle(at: touch.location(in: pageView), pageView: pageView)
+            }
             return
         }
         // Show exactly what will be saved, then save it.
@@ -1180,6 +1185,8 @@ enum CoverTape {
 
     enum State { case covered, revealed }
 
+    @MainActor static var lastTap: (date: Date, point: CGPoint)?
+
     /// Tape strips are wide monoline strokes at the tape's own opacity.
     static func state(of stroke: PKStroke) -> State? {
         guard stroke.ink.inkType == .monoline,
@@ -1216,14 +1223,21 @@ extension EditorCanvasController {
     }
 
     @objc private func handleCoverTape(_ recognizer: UITapGestureRecognizer) {
-        guard let pageView = pageViews.first(where: { $0.bounds.contains(recognizer.location(in: $0)) }),
-              let canvas = pageView.canvas else { return }
-        let point = recognizer.location(in: pageView)
-        let tappedAt = Date()
+        guard let pageView = pageViews.first(where: { $0.bounds.contains(recognizer.location(in: $0)) }) else { return }
+        requestCoverToggle(at: recognizer.location(in: pageView), pageView: pageView)
+    }
+
+    /// Both the tap recogniser and the live-ink touch handler report finger taps; one toggle each.
+    fileprivate func requestCoverToggle(at point: CGPoint, pageView: PageView) {
+        let now = Date()
+        if let last = CoverTape.lastTap, now.timeIntervalSince(last.date) < 0.4,
+           hypot(last.point.x - point.x, last.point.y - point.y) < 20 { return }
+        CoverTape.lastTap = (now, point)
+        guard let canvas = pageView.canvas else { return }
         // A moment later, so a dot the tap may draw (finger drawing on) has been added and can go.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self, weak pageView, weak canvas] in
             guard let self, let pageView, let canvas else { return }
-            self.toggleCoverTape(at: point, tappedAt: tappedAt, pageView: pageView, canvas: canvas)
+            self.toggleCoverTape(at: point, tappedAt: now, pageView: pageView, canvas: canvas)
         }
     }
 
@@ -1234,7 +1248,14 @@ extension EditorCanvasController {
             // Not a dot the same tap may just have drawn (finger drawing on).
             return stroke.path.creationDate < tappedAt.addingTimeInterval(-0.6)
                 && CoverTape.state(of: stroke) != nil && CoverTape.hits(stroke, at: point)
-        }), let state = CoverTape.state(of: drawing.strokes[index]) else { return }
+        }), let state = CoverTape.state(of: drawing.strokes[index]) else {
+            #if DEBUG
+            let strips = drawing.strokes.filter { CoverTape.state(of: $0) != nil }.count
+            let last = drawing.strokes.last.map { "alpha \(String(format: "%.2f", $0.ink.color.alphaComponent)) width \(Int($0.path.first?.size.width ?? 0)) bounds \(NSCoder.string(for: $0.renderBounds))" } ?? ""
+            recordProbe("tape miss strips \(strips) at \(Int(point.x)),\(Int(point.y)) last \(last)")
+            #endif
+            return
+        }
 
         var after = drawing
         var strip = after.strokes[index]
