@@ -445,7 +445,7 @@ struct BrushPreview: View {
                               force: 0.35 + 0.4 * sin(t * .pi), azimuth: 0, altitude: .pi / 3)
         }
         let spec = BrushSpec(
-            style: style, inkType: style.inkType, color: color.withAlphaComponent(style == .tape ? 0.92 : opacity),
+            style: style, inkType: style.inkType, color: color.withAlphaComponent(style == .tape ? CoverTape.coveredAlpha : opacity),
             width: width, effect: style.effect, seed: 7, creationDate: Date(timeIntervalSinceReferenceDate: 0))
         let drawing = PKDrawing(strokes: LiveInkBuilder.strokes(spec, samples))
         var image = UIImage()

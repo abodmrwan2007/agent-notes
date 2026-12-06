@@ -80,6 +80,7 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
         view.layer.addSublayer(hoverRing)
         view.addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(handleHover)))
         setUpLiveInk()
+        setUpCoverTape()
         view.addSubview(pageProbe)
 
         let center = NotificationCenter.default
@@ -640,7 +641,8 @@ final class EditorCanvasController: UIViewController, UIScrollViewDelegate, PKCa
 
         // Handwriting to text: remember what was just written with the pen.
         if addedOneStroke, InkToText.isEnabled, model.tool.kind == .pen,
-           model.tool.style?.effect == PenEffect.none, let last = drawing.strokes.last {
+           model.tool.style?.effect == PenEffect.none, model.tool.style != .tape,
+           let last = drawing.strokes.last, CoverTape.state(of: last) == nil {
             noteHandwriting(last, pageID: pageView.pageID)
         }
 
@@ -1167,5 +1169,88 @@ extension EditorCanvasController {
         pageViews.indices.contains(model.currentPageIndex)
             ? pageViews[model.currentPageIndex].canvas?.drawing.strokes.count ?? 0
             : 0
+    }
+}
+
+/// Cover tape for studying (like Freenotes): the Tape pen covers words; a finger tap on a strip
+/// reveals what is under it (the strip turns faint) and another tap covers it again.
+enum CoverTape {
+    static let coveredAlpha: CGFloat = 0.97
+    static let revealedAlpha: CGFloat = 0.14
+
+    enum State { case covered, revealed }
+
+    /// Tape strips are wide monoline strokes at the tape's own opacity.
+    static func state(of stroke: PKStroke) -> State? {
+        guard stroke.ink.inkType == .monoline,
+              let width = stroke.path.first?.size.width, width >= 8 else { return nil }
+        let alpha = stroke.ink.color.alphaComponent
+        if (0.9...0.99).contains(alpha) { return .covered }
+        if abs(alpha - revealedAlpha) < 0.015 { return .revealed }
+        return nil
+    }
+
+    static func hits(_ stroke: PKStroke, at point: CGPoint) -> Bool {
+        guard stroke.renderBounds.insetBy(dx: -8, dy: -8).contains(point) else { return false }
+        let radius = (stroke.path.first?.size.width ?? 20) / 2 + 6
+        return stroke.path.interpolatedPoints(by: .distance(3)).contains { sample in
+            let location = sample.location.applying(stroke.transform)
+            return hypot(location.x - point.x, location.y - point.y) <= radius
+        }
+    }
+}
+
+private final class AlongsideOtherGestures: NSObject, UIGestureRecognizerDelegate {
+    static let shared = AlongsideOtherGestures()
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
+                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+}
+
+extension EditorCanvasController {
+    fileprivate func setUpCoverTape() {
+        let tap = UITapGestureRecognizer(target: self, action: #selector(handleCoverTape))
+        tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        tap.cancelsTouchesInView = false
+        tap.delegate = AlongsideOtherGestures.shared
+        view.addGestureRecognizer(tap)
+    }
+
+    @objc private func handleCoverTape(_ recognizer: UITapGestureRecognizer) {
+        guard let pageView = pageViews.first(where: { $0.bounds.contains(recognizer.location(in: $0)) }),
+              let canvas = pageView.canvas else { return }
+        let point = recognizer.location(in: pageView)
+        let tappedAt = Date()
+        // A moment later, so a dot the tap may draw (finger drawing on) has been added and can go.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self, weak pageView, weak canvas] in
+            guard let self, let pageView, let canvas else { return }
+            self.toggleCoverTape(at: point, tappedAt: tappedAt, pageView: pageView, canvas: canvas)
+        }
+    }
+
+    private func toggleCoverTape(at point: CGPoint, tappedAt: Date, pageView: PageView, canvas: PKCanvasView) {
+        let drawing = canvas.drawing
+        guard let index = drawing.strokes.indices.reversed().first(where: { index in
+            let stroke = drawing.strokes[index]
+            // Not a dot the same tap may just have drawn (finger drawing on).
+            return stroke.path.creationDate < tappedAt.addingTimeInterval(-0.6)
+                && CoverTape.state(of: stroke) != nil && CoverTape.hits(stroke, at: point)
+        }), let state = CoverTape.state(of: drawing.strokes[index]) else { return }
+
+        var after = drawing
+        var strip = after.strokes[index]
+        let alpha = state == .covered ? CoverTape.revealedAlpha : CoverTape.coveredAlpha
+        strip.ink = PKInk(strip.ink.inkType, color: strip.ink.color.withAlphaComponent(alpha))
+        after.strokes[index] = strip
+        // A dot left by this tap with finger drawing on is removed with it.
+        after.strokes.removeAll { stroke in
+            stroke.path.creationDate >= tappedAt.addingTimeInterval(-0.6)
+                && stroke.renderBounds.width < 24 && stroke.renderBounds.height < 24
+                && stroke.renderBounds.insetBy(dx: -12, dy: -12).contains(point)
+        }
+        // Revealing is for studying, not an edit: saved, but not an Undo step.
+        pageView.replaceDrawing(after)
+        model.inkChanged(pageID: pageView.pageID, drawing: after)
+        UISelectionFeedbackGenerator().selectionChanged()
+        recordProbe(state == .covered ? "tape revealed" : "tape covered")
     }
 }

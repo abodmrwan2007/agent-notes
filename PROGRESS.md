@@ -2,6 +2,26 @@
 
 Last updated: 2026-11-22. Update this file at the end of every working session.
 
+## Refine my own handwriting, 20 handwriting fonts, sharper recognition (2026-12-06) — `playground-20`
+
+- Owner asked to focus on real-time beautification for students and medical students, like Apple
+  Pencil's Smart Script, with better b/6 and letter/digit recognition and fonts that look hand-written.
+- New mode setting (`beautify.mode`): **Refine my handwriting** (default) keeps the writer's own
+  strokes: after the pause, each line (`HandwritingRefiner.lines`, writing order) is deskewed from a
+  lower-envelope regression (±20°), its letter body scaled to half the chosen size (0.6–1.8×), its
+  baseline snapped to the nearest ruled line by snap strength, and smoothed — one undo step, any
+  language, no recognition. **Handwriting font** is the playground-19 conversion.
+- Recognition: Vision gets `customWords` (`StudyVocabulary`: ~400 medical/science terms); each line's
+  top-3 candidates are scored with confidence + dictionary/vocabulary hits (UITextChecker, en/ar);
+  then `HandwritingDisambiguator` fixes look-alikes by word context (6one→bone, 1O0→100, 2O%→20%,
+  S0ME→SOME) while keeping B12, T3, H2O, C6H12O6, 5mg, 120mmHg. Core tests for both.
+- Fonts: removed Amiri, Lateef, Reem Kufi (looked typed). Now 15 Latin (Caveat default, Kalam, Patrick
+  Hand, Indie Flower, Shadows Into Light, Gloria Hallelujah, Architects Daughter, Covered By Your Grace,
+  Reenie Beanie, Nothing You Could Do, Homemade Apple [Apache 2.0], Cedarville Cursive, Zeyada, Dancing
+  Script, Courgette) and 5 Arabic (Aref Ruqaa, Marhey, Alkalami, Vibes, Blaka); ~2.6 MB. Settings show a
+  gallery of previews; "Natural variation" jitters Latin glyph baseline/size (deterministic). Unknown
+  stored fonts fall back to the defaults.
+
 ## Real-time handwriting beautification; shapes adjust while held (2026-12-05) — `playground-19`
 
 - The owner meant Freenotes' "real-time handwriting beautification" (screenshots): writing becomes

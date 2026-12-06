@@ -519,6 +519,28 @@ final class SmokeTests: XCTestCase {
         shot("22k-refine-undo")
     }
 
+    /// Cover tape: the Tape pen covers writing; a finger tap reveals it, another tap covers it.
+    func test4g_coverTape() {
+        continueAfterFailure = true
+        let app = launch(language: "en")
+        tap(app, "library.card", timeout: 15)
+        XCTAssertTrue(element(app, "editor.back").waitForExistence(timeout: 15))
+        sleep(2)
+        choosePen(app, "Ballpoint")
+        stroke(app, from: CGVector(dx: 0.32, dy: 0.55), to: CGVector(dx: 0.62, dy: 0.57))
+        choosePen(app, "Tape")
+        stroke(app, from: CGVector(dx: 0.28, dy: 0.56), to: CGVector(dx: 0.66, dy: 0.56))
+        sleep(1)
+        shot("22l-tape-covered")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: 0.56)).tap()
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("tape revealed"), "tape not revealed: \(inkProbe(app))")
+        shot("22m-tape-revealed")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.47, dy: 0.56)).tap()
+        sleep(1)
+        XCTAssertTrue(inkProbe(app).hasPrefix("tape covered"), "tape not covered again: \(inkProbe(app))")
+    }
+
     func test5_pageObjects() {
         var app = launch(language: "en")
         tap(app, "library.card", timeout: 15)

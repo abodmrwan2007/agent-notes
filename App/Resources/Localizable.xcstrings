@@ -1171,6 +1171,16 @@
         }
       }
     },
+    "Cover tape for studying": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شريط التغطية للمذاكرة"
+          }
+        }
+      }
+    },
     "Crayon": {
       "localizations": {
         "ar": {
@@ -3887,6 +3897,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "اختر أداة الترجمة واسحب فوق النص: تظهر الترجمة بجانبه مباشرة مع الاستماع والقاموس والبحث في الإنترنت. صوت الكتابة ومثبّت الخط في تبويب «إعدادات متقدمة» للقلم."
+          }
+        }
+      }
+    },
+    "Pick the Tape pen and cover a word, answer or label. Tap the tape with your finger to see what is under it, and tap again to cover it.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر قلم الشريط وغطِّ كلمة أو جوابًا أو اسمًا. اضغط على الشريط بإصبعك لترى ما تحته، واضغط مرة ثانية لتغطيته."
           }
         }
       }

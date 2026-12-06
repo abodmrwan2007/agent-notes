@@ -28,7 +28,7 @@ struct BrushSpec {
     static func current(_ tool: ToolState) -> BrushSpec? {
         guard [.pen, .highlighter, .shapes].contains(tool.kind), let style = tool.style else { return nil }
         let base = tool.kind == .shapes ? tool.penColor : tool.color
-        let opacity = style == .tape ? 0.92 : tool.opacity(of: style)
+        let opacity = style == .tape ? CoverTape.coveredAlpha : tool.opacity(of: style)
         let now = Date()
         return BrushSpec(
             style: style, inkType: style.inkType, color: base.withAlphaComponent(opacity),

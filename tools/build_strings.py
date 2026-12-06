@@ -329,6 +329,8 @@ AR = {
     "Write with the pen; when you stop, your writing becomes neat handwriting in the same place. Undo brings your own handwriting back. Works on this iPad with Apple's text recognition: nothing to download.": "اكتب بالقلم، وعندما تتوقف تتحول كتابتك إلى خط يد مرتّب في المكان نفسه. التراجع يعيد خطك الأصلي. يعمل على هذا الآيباد بالتعرف على النص من Apple، ولا يحتاج تنزيل أي شيء.",
     "Dynamic thickness": "تغليظ ديناميكي",
     "Refine my handwriting": "تحسين خط يدي",
+    "Cover tape for studying": "شريط التغطية للمذاكرة",
+    "Pick the Tape pen and cover a word, answer or label. Tap the tape with your finger to see what is under it, and tap again to cover it.": "اختر قلم الشريط وغطِّ كلمة أو جوابًا أو اسمًا. اضغط على الشريط بإصبعك لترى ما تحته، واضغط مرة ثانية لتغطيته.",
     "Your handwriting, neater as you write": "خط يدك أجمل وأنت تكتب",
     "Settings ▸ Real-time handwriting beautification. Refine my handwriting keeps your own writing and straightens it onto the line, evens its size and smooths it, in any language. Or choose Handwriting font: 20 real handwriting fonts in English and Arabic, with better reading of b and 6, O and 0, and medical terms.": "الإعدادات ▸ تحسين الخط في الوقت الفعلي. «تحسين خط يدي» يُبقي كتابتك نفسها ويعدّلها على السطر ويوحّد حجمها وينعّمها، بأي لغة. أو اختر «خط يد جاهز»: 20 خط يد حقيقي بالعربي والإنجليزي، مع قراءة أدق للحرف b والرقم 6 وO والصفر والمصطلحات الطبية.",
     "Handwriting font": "خط يد جاهز",

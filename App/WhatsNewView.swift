@@ -19,6 +19,8 @@ struct WhatsNewView: View {
     private let entries: [Entry] = [
         Entry(symbol: "wand.and.stars", title: "Your handwriting, neater as you write",
               detail: "Settings ▸ Real-time handwriting beautification. Refine my handwriting keeps your own writing and straightens it onto the line, evens its size and smooths it, in any language. Or choose Handwriting font: 20 real handwriting fonts in English and Arabic, with better reading of b and 6, O and 0, and medical terms."),
+        Entry(symbol: "eye.slash", title: "Cover tape for studying",
+              detail: "Pick the Tape pen and cover a word, answer or label. Tap the tape with your finger to see what is under it, and tap again to cover it."),
         Entry(symbol: "paintbrush.pointed.fill", title: "24 pens, rulers and a new editor",
               detail: "Tap a pen twice for 24 pens and brushes (rainbow, neon, dashed, glitter, tape…), a big colour grid, thickness, opacity and favourites. On the left: rulers, calculator, recordings, bookmarks, contents, timer and search."),
         Entry(symbol: "translate", title: "Translate beside your notes",

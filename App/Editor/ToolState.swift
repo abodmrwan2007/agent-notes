@@ -392,8 +392,8 @@ struct ToolState: Equatable {
             let pen = style ?? .ballpoint
             let base = kind == .shapes ? penColor : color
             var ink = base.withAlphaComponent(opacity(of: pen))
-            // A tape is drawn in a soft pastel of the chosen colour.
-            if pen == .tape { ink = base.withAlphaComponent(0.92) }
+            // Cover tape: covers what is under it; tap it with a finger to reveal (CoverTape).
+            if pen == .tape { ink = base.withAlphaComponent(CoverTape.coveredAlpha) }
             return PKInkingTool(pen.inkType, color: ink, width: width(of: pen))
         }
     }

@@ -88,7 +88,7 @@ detail was reported, so rows stay at Sim-verified until specific device results 
 | Pencil double-tap, Pencil Pro squeeze, hover | B | Written | Double-tap per system preference, squeeze to previous tool, hover ring. Cannot be tested in the simulator |
 | (1) Stroke smoothing with adjustable strength | B | Partial | Strength 0–1 in Settings, unit-tested in core. Applied when the stroke is finished, not live while writing (PencilKit limit); not checked on a device |
 | (2) Mixed Arabic–English recognition | B | Not started | Requires vendor evaluation on a real sample set |
-| (3) Handwriting beautification with preview | B | Not started | Experimental until proven; never a font swap |
+| (3) Handwriting beautification with preview | B | Built (playground-20), CI-pending | "Refine my handwriting" keeps the writer's strokes (deskew, even size, snap to line, smooth); optional handwriting-font mode with 20 fonts; real Pencil writing not yet tried on device |
 | Recognition vendor evaluation (native / ML Kit / MyScript) | B | Not started | |
 | Hold-to-snap shapes | B | Partial | Line, circle, ellipse, rectangle (axis-aligned) after holding ≥0.45 s; recognizer unit-tested incl. no false positives on handwriting; snapped on lift, not while holding. No arrows/curves/rotated shapes |
 | Scribble-to-erase with undo | B | Partial | Detector unit-tested (no false positives on cursive, W/M, N/Z, jitter); erases strokes under the scribble with an Undo notice. Not exercised in the app by a test (XCUITest cannot draw zigzags); not tried with Pencil |
