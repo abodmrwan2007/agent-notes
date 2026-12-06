@@ -595,17 +595,18 @@ final class EditorModel {
         if outside, atStart { piece += " " }
         let merged = TextRecognizer.polish(nsExisting.replacingCharacters(in: NSRange(location: insertion.offset, length: 0), with: piece))
 
+        let pageWidth = manifest.pages.first { $0.id == pageID }?.size.width ?? 2000
+        let growsLeft = merged.unicodeScalars.first(where: { $0.properties.isAlphabetic })
+            .map { (0x0600...0x06FF).contains(Int($0.value)) } ?? false
+        // Arabic lines grow to the left, others to the right, and wrap at the page's edge.
+        let room = max(growsLeft ? target.frame.maxX : pageWidth - target.frame.x, target.frame.width)
         let measured = style.attributedString(merged, size: size, color: .black).boundingRect(
-            with: CGSize(width: CGFloat(manifest.pages.first { $0.id == pageID }?.size.width ?? 2000), height: .greatestFiniteMagnitude),
+            with: CGSize(width: CGFloat(room - 8), height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin], context: nil)
         _ = layer.update(target.id) { object in
             object.text = merged
-            let width = max(object.frame.width, Double(measured.width) + 16)
-            // Arabic lines grow to the left, others to the right.
-            if let first = merged.unicodeScalars.first(where: { $0.properties.isAlphabetic }),
-               (0x0600...0x06FF).contains(Int(first.value)) {
-                object.frame.x = object.frame.maxX - width
-            }
+            let width = min(max(object.frame.width, Double(measured.width) + 16), room)
+            if growsLeft { object.frame.x = object.frame.maxX - width }
             object.frame.width = width
             object.frame.height = max(object.frame.height, Double(measured.height) + 12)
         }
