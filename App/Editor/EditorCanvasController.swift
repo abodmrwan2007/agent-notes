@@ -826,6 +826,8 @@ extension EditorCanvasController {
     }
 
     private func liveBegin(_ touch: UITouch, _ event: UIEvent) {
+        // Buttons of the selection menu are not the page.
+        if let touched = touch.view, touched.isDescendant(of: selectionMenu) { return }
         cancelLiveSession()
         // Still writing: the handwriting is converted only after a pause.
         inkToTextTimer?.invalidate()
@@ -1270,6 +1272,7 @@ extension EditorCanvasController {
     }
 
     @objc private func handleCoverTape(_ recognizer: UITapGestureRecognizer) {
+        if !selectionMenu.isHidden, selectionMenu.frame.contains(recognizer.location(in: view)) { return }
         guard let pageView = pageViews.first(where: { $0.bounds.contains(recognizer.location(in: $0)) }) else { return }
         requestCoverToggle(at: recognizer.location(in: pageView), pageView: pageView)
     }
