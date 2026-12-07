@@ -2,6 +2,30 @@
 
 Last updated: 2026-11-22. Update this file at the end of every working session.
 
+## Lasso for ink and text, arcs, colour themes, letter editing, 44 fonts (2026-12-07) — `playground-21`
+
+- Lasso (`EditorCanvasController` "Lasso selection", `SelectionOverlay.swift`): the app draws the
+  lasso (PencilKit's lasso is off); a loop selects strokes mostly inside (`InkGeometry.lassoContains`)
+  and unlocked objects whose centre is inside (so beautified text is included); a straight drag
+  selects a rectangle. Box with marching ants and corner handles: drag to move, corner to scale
+  uniformly; menu Copy / Cut / Duplicate / Translate / Delete; a tap with the lasso offers Paste
+  (`InkClipboard`, in-memory; images only paste into their own notebook; ink also goes to the
+  system pasteboard as a picture). Ink and object changes in one event = one undo step.
+- Eraser: removes only the letters of beautified text it touches (TextKit character rects,
+  `HandwritingStyle.characterRects`); writing on/beside a beautified line inserts into it
+  (`EditorModel.insertRecognizedText`: nearest letter edge; outside the text = new word + space),
+  then `TextRecognizer.polish` re-cleans the line (so "6"+"one" → "bone").
+- Hold-to-correct arcs: `RecognizedShape.arc(from:to:bulge:)`, `InkGeometry.arcFit` (one bulge
+  side, length within 0.8–1.25 of the ideal arc, mean error ≤ max(3.5, 4.5% chord)); while held
+  the end follows the pen keeping the bulge. Core tests.
+- Colour themes (`ColorTheme`): Neon, Candy, Pastel, Ocean, Sunset, Forest, Galaxy, Jewels,
+  Metallic, Earth above the grid.
+- Fonts: +17 Latin, +7 Arabic (32 + 12, ~9 MB in Fonts.xcassets; Pangolin dropped for size).
+- Word spacing (`beautify.wordSpacing`): kerning on spaces in fonts; refine mode evens word gaps
+  (`HandwritingRefiner.spaceWords`, first-written word anchored).
+- Recognition: `TermCorrector` (Damerau ≤1, ≤2 for 8+ letters, unique match, unknown words only)
+  over ~550 terms; 4↔y, 9↔q/g, 2↔z look-alikes; Vision retried without language correction.
+
 ## Refine my own handwriting, 20 handwriting fonts, sharper recognition (2026-12-06) — `playground-20`
 
 - Owner asked to focus on real-time beautification for students and medical students, like Apple
